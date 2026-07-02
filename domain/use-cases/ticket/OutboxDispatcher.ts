@@ -8,17 +8,15 @@ export class OutboxDispatcher {
   ) {}
 
   async processPending(): Promise<void> {
-    const pendingMessages = await this.outboxRepo.findUnprocessed()
+    const pendingResult = await this.outboxRepo.findUnprocessed()
+    if (pendingResult.isErr()) return
 
-    for (const message of pendingMessages) {
-      try {
-        if (message.eventType === 'TicketCancelled') {
-          await this.refundIssuer.execute({ ticketId: message.payload.ticketId, reason: 'cancellation' })
-        }
-        await this.outboxRepo.markProcessed(message.id)
-      } catch {
-        // left unprocessed intentionally, retried on the next processPending() call
+    for (const message of pendingResult.value) {
+      if (message.eventType === 'TicketCancelled') {
+        const refundResult = await this.refundIssuer.execute({ ticketId: message.payload.ticketId, reason: 'cancellation' })
+        if (refundResult.isErr()) continue // left unprocessed intentionally, retried on the next processPending() call
       }
+      await this.outboxRepo.markProcessed(message.id)
     }
   }
 }

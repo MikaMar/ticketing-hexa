@@ -1,7 +1,9 @@
+import { ok, err, type Result } from 'neverthrow'
 import type { EventRepository } from '../../ports/EventRepository'
 import type { OrganizationRepository } from '../../ports/OrganizationRepository'
 import type { IdGenerator } from '../../ports/IdGenerator'
 import type { UseCase } from '../UseCase'
+import type { RepositoryError } from '../../errors/RepositoryError'
 import { Event } from '../../entities/Event'
 import { OrganizationNotFoundError } from '../../errors/OrganizationNotFoundError'
 
@@ -15,16 +17,19 @@ export interface CreateEventCommand {
   refundPercentage?: number
 }
 
-export class CreateEventUseCase implements UseCase<CreateEventCommand, Event> {
+export type CreateEventError = OrganizationNotFoundError | RepositoryError
+
+export class CreateEventUseCase implements UseCase<CreateEventCommand, Event, CreateEventError> {
   constructor(
     private readonly eventRepo: EventRepository,
     private readonly organizationRepo: OrganizationRepository,
     private readonly idGenerator: IdGenerator,
   ) {}
 
-  async execute(command: CreateEventCommand): Promise<Event> {
-    const organization = await this.organizationRepo.findById(command.organizationId)
-    if (!organization) throw new OrganizationNotFoundError(command.organizationId)
+  async execute(command: CreateEventCommand): Promise<Result<Event, CreateEventError>> {
+    const organizationResult = await this.organizationRepo.findById(command.organizationId)
+    if (organizationResult.isErr()) return err(organizationResult.error)
+    if (!organizationResult.value) return err(new OrganizationNotFoundError(command.organizationId))
 
     const event = new Event(
       this.idGenerator.generate(),
@@ -38,7 +43,9 @@ export class CreateEventUseCase implements UseCase<CreateEventCommand, Event> {
       command.refundPercentage ?? 0,
     )
 
-    await this.eventRepo.save(event)
-    return event
+    const saveResult = await this.eventRepo.save(event)
+    if (saveResult.isErr()) return err(saveResult.error)
+
+    return ok(event)
   }
 }

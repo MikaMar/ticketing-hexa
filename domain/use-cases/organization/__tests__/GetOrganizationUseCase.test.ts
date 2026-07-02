@@ -1,14 +1,21 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { okAsync, type ResultAsync } from 'neverthrow'
 import { GetOrganizationUseCase } from '../GetOrganizationUseCase'
 import { Organization } from '../../../entities/Organization'
 import type { OrganizationRepository } from '../../../ports/OrganizationRepository'
+import type { RepositoryError } from '../../../errors/RepositoryError'
 import { OrganizationNotFoundError } from '../../../errors/OrganizationNotFoundError'
 
 class InMemoryOrganizationRepository implements OrganizationRepository {
   private store = new Map<string, Organization>()
   seed(organization: Organization) { this.store.set(organization.id, organization) }
-  async findById(id: string) { return this.store.get(id) ?? null }
-  async save(organization: Organization) { this.store.set(organization.id, organization) }
+  findById(id: string): ResultAsync<Organization | null, RepositoryError> {
+    return okAsync(this.store.get(id) ?? null)
+  }
+  save(organization: Organization): ResultAsync<void, RepositoryError> {
+    this.store.set(organization.id, organization)
+    return okAsync(undefined)
+  }
 }
 
 describe('GetOrganizationUseCase', () => {
@@ -23,14 +30,16 @@ describe('GetOrganizationUseCase', () => {
   it('returns the organization when it exists', async () => {
     organizationRepository.seed(new Organization('org-1', 'Shotgun'))
 
-    const organization = await getOrganizationUseCase.execute({ organizationId: 'org-1' })
+    const result = await getOrganizationUseCase.execute({ organizationId: 'org-1' })
 
+    const organization = result._unsafeUnwrap()
     expect(organization.id).toBe('org-1')
     expect(organization.name).toBe('Shotgun')
   })
 
-  it('throws OrganizationNotFoundError when the organization does not exist', async () => {
-    await expect(getOrganizationUseCase.execute({ organizationId: 'unknown-org' }))
-      .rejects.toThrow(OrganizationNotFoundError)
+  it('returns an error result with OrganizationNotFoundError when the organization does not exist', async () => {
+    const result = await getOrganizationUseCase.execute({ organizationId: 'unknown-org' })
+
+    expect(result._unsafeUnwrapErr()).toBeInstanceOf(OrganizationNotFoundError)
   })
 })

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { okAsync, type ResultAsync } from 'neverthrow'
 import { OutboxDispatcher } from '../OutboxDispatcher'
 import { RefundIssuer } from '../RefundIssuer'
 import { Event } from '../../../entities/Event'
@@ -9,40 +10,62 @@ import type { TicketRepository } from '../../../ports/TicketRepository'
 import type { RefundRepository } from '../../../ports/RefundRepository'
 import type { OutboxRepository } from '../../../ports/OutboxRepository'
 import type { OutboxMessage } from '../../../entities/OutboxMessage'
+import type { RepositoryError } from '../../../errors/RepositoryError'
 
 // ── in-memory stubs ──────────────────────────────────────────────────────────
 
 class InMemoryEventRepository implements EventRepository {
   private store = new Map<string, Event>()
   seed(event: Event) { this.store.set(event.id, event) }
-  async findById(id: string) { return this.store.get(id) ?? null }
-  async save(event: Event) { this.store.set(event.id, event) }
+  findById(id: string): ResultAsync<Event | null, RepositoryError> {
+    return okAsync(this.store.get(id) ?? null)
+  }
+  save(event: Event): ResultAsync<void, RepositoryError> {
+    this.store.set(event.id, event)
+    return okAsync(undefined)
+  }
 }
 
 class InMemoryTicketRepository implements TicketRepository {
   private store = new Map<string, Ticket>()
   seed(ticket: Ticket) { this.store.set(ticket.id, ticket) }
-  async findById(id: string) { return this.store.get(id) ?? null }
-  async findByEventIdAndUserId(eventId: string, userId: string) {
-    return [...this.store.values()].find(t => t.eventId === eventId && t.userId === userId) ?? null
+  findById(id: string): ResultAsync<Ticket | null, RepositoryError> {
+    return okAsync(this.store.get(id) ?? null)
   }
-  async save(ticket: Ticket) { this.store.set(ticket.id, ticket) }
+  findByEventIdAndUserId(eventId: string, userId: string): ResultAsync<Ticket | null, RepositoryError> {
+    return okAsync([...this.store.values()].find(t => t.eventId === eventId && t.userId === userId) ?? null)
+  }
+  save(ticket: Ticket): ResultAsync<void, RepositoryError> {
+    this.store.set(ticket.id, ticket)
+    return okAsync(undefined)
+  }
 }
 
 class InMemoryRefundRepository implements RefundRepository {
   private store: Refund[] = []
-  async save(refund: Refund) { this.store.push(refund) }
-  async findByTicketId(ticketId: string) { return this.store.find(r => r.ticketId === ticketId) ?? null }
+  save(refund: Refund): ResultAsync<void, RepositoryError> {
+    this.store.push(refund)
+    return okAsync(undefined)
+  }
+  findByTicketId(ticketId: string): ResultAsync<Refund | null, RepositoryError> {
+    return okAsync(this.store.find(r => r.ticketId === ticketId) ?? null)
+  }
 }
 
 class InMemoryOutboxRepository implements OutboxRepository {
   private store = new Map<string, OutboxMessage>()
   seed(message: OutboxMessage) { this.store.set(message.id, message) }
-  async save(message: OutboxMessage) { this.store.set(message.id, message) }
-  async findUnprocessed() { return [...this.store.values()].filter(m => m.processedAt === null) }
-  async markProcessed(id: string) {
+  save(message: OutboxMessage): ResultAsync<void, RepositoryError> {
+    this.store.set(message.id, message)
+    return okAsync(undefined)
+  }
+  findUnprocessed(): ResultAsync<OutboxMessage[], RepositoryError> {
+    return okAsync([...this.store.values()].filter(m => m.processedAt === null))
+  }
+  markProcessed(id: string): ResultAsync<void, RepositoryError> {
     const message = this.store.get(id)
     if (message) this.store.set(id, { ...message, processedAt: new Date() })
+    return okAsync(undefined)
   }
 }
 
@@ -97,11 +120,11 @@ describe('OutboxDispatcher', () => {
 
     await dispatcher.processPending()
 
-    const refund = await refundRepository.findByTicketId('ticket-1')
-    expect(refund?.amountInCents).toBe(800)
+    const refundResult = await refundRepository.findByTicketId('ticket-1')
+    expect(refundResult._unsafeUnwrap()?.amountInCents).toBe(800)
 
-    const stillPending = await outboxRepository.findUnprocessed()
-    expect(stillPending).toHaveLength(0)
+    const stillPendingResult = await outboxRepository.findUnprocessed()
+    expect(stillPendingResult._unsafeUnwrap()).toHaveLength(0)
   })
 
   it('ignores messages that are already processed', async () => {
@@ -111,19 +134,19 @@ describe('OutboxDispatcher', () => {
 
     await dispatcher.processPending()
 
-    const refund = await refundRepository.findByTicketId('ticket-1')
-    expect(refund).toBeNull()
+    const refundResult = await refundRepository.findByTicketId('ticket-1')
+    expect(refundResult._unsafeUnwrap()).toBeNull()
   })
 
   it('leaves a message unprocessed for retry when refund issuance fails', async () => {
     eventRepository.seed(makeEvent())
     outboxRepository.seed(makeMessage())
-    // ticket not seeded => RefundIssuer will throw TicketNotFoundError
+    // ticket not seeded => RefundIssuer will return an error result
 
     await dispatcher.processPending()
 
-    const stillPending = await outboxRepository.findUnprocessed()
-    expect(stillPending).toHaveLength(1)
+    const stillPendingResult = await outboxRepository.findUnprocessed()
+    expect(stillPendingResult._unsafeUnwrap()).toHaveLength(1)
   })
 
   it('processes multiple pending messages independently', async () => {
@@ -135,7 +158,7 @@ describe('OutboxDispatcher', () => {
 
     await dispatcher.processPending()
 
-    expect(await refundRepository.findByTicketId('ticket-1')).not.toBeNull()
-    expect(await refundRepository.findByTicketId('ticket-2')).not.toBeNull()
+    expect((await refundRepository.findByTicketId('ticket-1'))._unsafeUnwrap()).not.toBeNull()
+    expect((await refundRepository.findByTicketId('ticket-2'))._unsafeUnwrap()).not.toBeNull()
   })
 })

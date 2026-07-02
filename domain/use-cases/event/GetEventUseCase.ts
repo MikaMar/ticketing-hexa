@@ -1,18 +1,23 @@
+import { ok, err, type Result } from 'neverthrow'
 import type { EventRepository } from '../../ports/EventRepository'
 import type { Event } from '../../entities/Event'
 import type { UseCase } from '../UseCase'
+import type { RepositoryError } from '../../errors/RepositoryError'
 import { EventNotFoundError } from '../../errors/EventNotFoundError'
 
 export interface GetEventCommand {
   eventId: string
 }
 
-export class GetEventUseCase implements UseCase<GetEventCommand, Event> {
+export type GetEventError = EventNotFoundError | RepositoryError
+
+export class GetEventUseCase implements UseCase<GetEventCommand, Event, GetEventError> {
   constructor(private readonly eventRepo: EventRepository) {}
 
-  async execute(command: GetEventCommand): Promise<Event> {
-    const event = await this.eventRepo.findById(command.eventId)
-    if (!event) throw new EventNotFoundError(command.eventId)
-    return event
+  async execute(command: GetEventCommand): Promise<Result<Event, GetEventError>> {
+    const result = await this.eventRepo.findById(command.eventId)
+    if (result.isErr()) return err(result.error)
+    if (!result.value) return err(new EventNotFoundError(command.eventId))
+    return ok(result.value)
   }
 }

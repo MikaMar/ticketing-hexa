@@ -1,12 +1,17 @@
+import { okAsync, type ResultAsync } from 'neverthrow'
 import type { RefundRepository } from '../../../domain/ports/RefundRepository'
 import type { Refund } from '../../../domain/entities/Refund'
+import type { RepositoryError } from '../../../domain/errors/RepositoryError'
 
 export class InMemoryRefundRepository implements RefundRepository {
   private store: Refund[] = []
 
-  async save(refund: Refund): Promise<void> { this.store.push(refund) }
+  save(refund: Refund): ResultAsync<void, RepositoryError> {
+    this.store.push(refund)
+    return okAsync(undefined)
+  }
 
-  async findByTicketId(ticketId: string): Promise<Refund | null> {
-    return this.store.find(r => r.ticketId === ticketId) ?? null
+  findByTicketId(ticketId: string): ResultAsync<Refund | null, RepositoryError> {
+    return okAsync(this.store.find(r => r.ticketId === ticketId) ?? null)
   }
 }

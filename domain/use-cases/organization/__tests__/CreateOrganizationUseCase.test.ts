@@ -1,12 +1,19 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { okAsync, type ResultAsync } from 'neverthrow'
 import { CreateOrganizationUseCase } from '../CreateOrganizationUseCase'
 import { Organization } from '../../../entities/Organization'
 import type { OrganizationRepository } from '../../../ports/OrganizationRepository'
+import type { RepositoryError } from '../../../errors/RepositoryError'
 
 class InMemoryOrganizationRepository implements OrganizationRepository {
   private store = new Map<string, Organization>()
-  async findById(id: string) { return this.store.get(id) ?? null }
-  async save(organization: Organization) { this.store.set(organization.id, organization) }
+  findById(id: string): ResultAsync<Organization | null, RepositoryError> {
+    return okAsync(this.store.get(id) ?? null)
+  }
+  save(organization: Organization): ResultAsync<void, RepositoryError> {
+    this.store.set(organization.id, organization)
+    return okAsync(undefined)
+  }
 }
 
 const FIXED_ORGANIZATION_ID = 'org-id-1'
@@ -22,8 +29,9 @@ describe('CreateOrganizationUseCase', () => {
   })
 
   it('creates an organization with a generated id and the given name', async () => {
-    const organization = await createOrganizationUseCase.execute({ name: 'Shotgun' })
+    const result = await createOrganizationUseCase.execute({ name: 'Shotgun' })
 
+    const organization = result._unsafeUnwrap()
     expect(organization.id).toBe(FIXED_ORGANIZATION_ID)
     expect(organization.name).toBe('Shotgun')
   })
@@ -31,7 +39,7 @@ describe('CreateOrganizationUseCase', () => {
   it('persists the created organization', async () => {
     await createOrganizationUseCase.execute({ name: 'Shotgun' })
 
-    const persistedOrganization = await organizationRepository.findById(FIXED_ORGANIZATION_ID)
-    expect(persistedOrganization?.name).toBe('Shotgun')
+    const persistedOrganizationResult = await organizationRepository.findById(FIXED_ORGANIZATION_ID)
+    expect(persistedOrganizationResult._unsafeUnwrap()?.name).toBe('Shotgun')
   })
 })

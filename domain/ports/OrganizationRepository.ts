@@ -1,6 +1,8 @@
+import type { ResultAsync } from 'neverthrow'
 import type { Organization } from '../entities/Organization'
+import type { RepositoryError } from '../errors/RepositoryError'
 
 export interface OrganizationRepository {
-  findById(id: string): Promise<Organization | null>
-  save(organization: Organization): Promise<void>
+  findById(id: string): ResultAsync<Organization | null, RepositoryError>
+  save(organization: Organization): ResultAsync<void, RepositoryError>
 }

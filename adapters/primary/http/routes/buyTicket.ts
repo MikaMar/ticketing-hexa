@@ -18,18 +18,20 @@ export function makeBuyTicketRoute(buyTicket: BuyTicketUseCase) {
   route.post('/', zValidator('json', BuyTicketSchema), async (c) => {
     const { userId, eventId } = c.req.valid('json')
 
-    try {
-      const ticket = await buyTicket.execute({ userId, eventId })
-      return c.json(ticket, 201)
-    } catch (err) {
-      if (err instanceof EventNotFoundError || err instanceof UserNotFoundError) {
-        return c.json({ error: err.message }, 404)
+    const result = await buyTicket.execute({ userId, eventId })
+
+    if (result.isErr()) {
+      const error = result.error
+      if (error instanceof EventNotFoundError || error instanceof UserNotFoundError) {
+        return c.json({ error: error.message }, 404)
       }
-      if (err instanceof EventFullError || err instanceof TicketAlreadyPurchasedError) {
-        return c.json({ error: err.message }, 409)
+      if (error instanceof EventFullError || error instanceof TicketAlreadyPurchasedError) {
+        return c.json({ error: error.message }, 409)
       }
-      throw err
+      return c.json({ error: error.message }, 500)
     }
+
+    return c.json(result.value, 201)
   })
 
   return route

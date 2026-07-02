@@ -1,13 +1,16 @@
+import { ok, err, type Result } from 'neverthrow'
 import type { EventRepository } from '../../ports/EventRepository'
 import type { UserRepository } from '../../ports/UserRepository'
 import type { TicketRepository } from '../../ports/TicketRepository'
 import type { IdGenerator } from '../../ports/IdGenerator'
 import type { Clock } from '../../ports/Clock'
 import type { UseCase } from '../UseCase'
+import type { RepositoryError } from '../../errors/RepositoryError'
 import { Ticket, type RebateBeneficiary } from '../../entities/Ticket'
 import { EventNotFoundError } from '../../errors/EventNotFoundError'
 import { UserNotFoundError } from '../../errors/UserNotFoundError'
 import { TicketAlreadyPurchasedError } from '../../errors/TicketAlreadyPurchasedError'
+import { EventFullError } from '../../errors/EventFullError'
 
 export interface BuyTicketCommand {
   userId: string
@@ -17,7 +20,14 @@ export interface BuyTicketCommand {
   rebateBeneficiary?: RebateBeneficiary
 }
 
-export class BuyTicketUseCase implements UseCase<BuyTicketCommand, Ticket> {
+export type BuyTicketError =
+  | EventNotFoundError
+  | UserNotFoundError
+  | TicketAlreadyPurchasedError
+  | EventFullError
+  | RepositoryError
+
+export class BuyTicketUseCase implements UseCase<BuyTicketCommand, Ticket, BuyTicketError> {
   constructor(
     private readonly eventRepo: EventRepository,
     private readonly userRepo: UserRepository,
@@ -26,18 +36,26 @@ export class BuyTicketUseCase implements UseCase<BuyTicketCommand, Ticket> {
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: BuyTicketCommand): Promise<Ticket> {
-    const [event, user] = await Promise.all([
+  async execute(command: BuyTicketCommand): Promise<Result<Ticket, BuyTicketError>> {
+    const [eventResult, userResult] = await Promise.all([
       this.eventRepo.findById(command.eventId),
       this.userRepo.findById(command.userId),
     ])
 
-    if (!event) throw new EventNotFoundError(command.eventId)
-    if (!user) throw new UserNotFoundError(command.userId)
+    if (eventResult.isErr()) return err(eventResult.error)
+    if (userResult.isErr()) return err(userResult.error)
 
-    const existing = await this.ticketRepo.findByEventIdAndUserId(command.eventId, command.userId)
-    if (existing) throw new TicketAlreadyPurchasedError(command.eventId, command.userId)
+    const event = eventResult.value
+    const user = userResult.value
 
+    if (!event) return err(new EventNotFoundError(command.eventId))
+    if (!user) return err(new UserNotFoundError(command.userId))
+
+    const existingResult = await this.ticketRepo.findByEventIdAndUserId(command.eventId, command.userId)
+    if (existingResult.isErr()) return err(existingResult.error)
+    if (existingResult.value) return err(new TicketAlreadyPurchasedError(command.eventId, command.userId))
+
+    if (!event.hasAvailableSeats()) return err(new EventFullError(event.id))
     event.reserveSeat()
 
     const ticket = new Ticket(
@@ -52,11 +70,14 @@ export class BuyTicketUseCase implements UseCase<BuyTicketCommand, Ticket> {
       command.rebateBeneficiary ?? null,
     )
 
-    await Promise.all([
+    const [saveTicketResult, saveEventResult] = await Promise.all([
       this.ticketRepo.save(ticket),
       this.eventRepo.save(event),
     ])
 
-    return ticket
+    if (saveTicketResult.isErr()) return err(saveTicketResult.error)
+    if (saveEventResult.isErr()) return err(saveEventResult.error)
+
+    return ok(ticket)
   }
 }

@@ -1,9 +1,14 @@
+import { okAsync, type ResultAsync } from 'neverthrow'
 import type { UserRepository } from '../../../domain/ports/UserRepository'
 import type { User } from '../../../domain/entities/User'
+import type { RepositoryError } from '../../../domain/errors/RepositoryError'
 
 export class InMemoryUserRepository implements UserRepository {
   private store = new Map<string, User>()
 
   seed(user: User): void { this.store.set(user.id, user) }
-  async findById(id: string): Promise<User | null> { return this.store.get(id) ?? null }
+
+  findById(id: string): ResultAsync<User | null, RepositoryError> {
+    return okAsync(this.store.get(id) ?? null)
+  }
 }

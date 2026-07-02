@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { okAsync, type ResultAsync } from 'neverthrow'
 import { CancelTicketUseCase } from '../CancelTicketUseCase'
 import { RefundIssuer } from '../RefundIssuer'
 import { OutboxDispatcher } from '../OutboxDispatcher'
@@ -10,6 +11,7 @@ import type { TicketRepository } from '../../../ports/TicketRepository'
 import type { RefundRepository } from '../../../ports/RefundRepository'
 import type { OutboxRepository } from '../../../ports/OutboxRepository'
 import type { OutboxMessage } from '../../../entities/OutboxMessage'
+import type { RepositoryError } from '../../../errors/RepositoryError'
 import { TicketNotFoundError } from '../../../errors/TicketNotFoundError'
 import { TicketAlreadyCancelledError } from '../../../errors/TicketAlreadyCancelledError'
 
@@ -18,33 +20,54 @@ import { TicketAlreadyCancelledError } from '../../../errors/TicketAlreadyCancel
 class InMemoryEventRepository implements EventRepository {
   private store = new Map<string, Event>()
   seed(event: Event) { this.store.set(event.id, event) }
-  async findById(id: string) { return this.store.get(id) ?? null }
-  async save(event: Event) { this.store.set(event.id, event) }
+  findById(id: string): ResultAsync<Event | null, RepositoryError> {
+    return okAsync(this.store.get(id) ?? null)
+  }
+  save(event: Event): ResultAsync<void, RepositoryError> {
+    this.store.set(event.id, event)
+    return okAsync(undefined)
+  }
 }
 
 class InMemoryTicketRepository implements TicketRepository {
   private store = new Map<string, Ticket>()
   seed(ticket: Ticket) { this.store.set(ticket.id, ticket) }
-  async findById(id: string) { return this.store.get(id) ?? null }
-  async findByEventIdAndUserId(eventId: string, userId: string) {
-    return [...this.store.values()].find(t => t.eventId === eventId && t.userId === userId) ?? null
+  findById(id: string): ResultAsync<Ticket | null, RepositoryError> {
+    return okAsync(this.store.get(id) ?? null)
   }
-  async save(ticket: Ticket) { this.store.set(ticket.id, ticket) }
+  findByEventIdAndUserId(eventId: string, userId: string): ResultAsync<Ticket | null, RepositoryError> {
+    return okAsync([...this.store.values()].find(t => t.eventId === eventId && t.userId === userId) ?? null)
+  }
+  save(ticket: Ticket): ResultAsync<void, RepositoryError> {
+    this.store.set(ticket.id, ticket)
+    return okAsync(undefined)
+  }
 }
 
 class InMemoryRefundRepository implements RefundRepository {
   private store: Refund[] = []
-  async save(refund: Refund) { this.store.push(refund) }
-  async findByTicketId(ticketId: string) { return this.store.find(r => r.ticketId === ticketId) ?? null }
+  save(refund: Refund): ResultAsync<void, RepositoryError> {
+    this.store.push(refund)
+    return okAsync(undefined)
+  }
+  findByTicketId(ticketId: string): ResultAsync<Refund | null, RepositoryError> {
+    return okAsync(this.store.find(r => r.ticketId === ticketId) ?? null)
+  }
 }
 
 class InMemoryOutboxRepository implements OutboxRepository {
   private store = new Map<string, OutboxMessage>()
-  async save(message: OutboxMessage) { this.store.set(message.id, message) }
-  async findUnprocessed() { return [...this.store.values()].filter(m => m.processedAt === null) }
-  async markProcessed(id: string) {
+  save(message: OutboxMessage): ResultAsync<void, RepositoryError> {
+    this.store.set(message.id, message)
+    return okAsync(undefined)
+  }
+  findUnprocessed(): ResultAsync<OutboxMessage[], RepositoryError> {
+    return okAsync([...this.store.values()].filter(m => m.processedAt === null))
+  }
+  markProcessed(id: string): ResultAsync<void, RepositoryError> {
     const message = this.store.get(id)
     if (message) this.store.set(id, { ...message, processedAt: new Date() })
+    return okAsync(undefined)
   }
 }
 
@@ -92,8 +115,9 @@ describe('CancelTicketUseCase', () => {
     eventRepository.seed(makeEvent())
     ticketRepository.seed(makeTicket())
 
-    const cancelledTicket = await cancelTicketUseCase.execute({ ticketId: 'ticket-1' })
+    const result = await cancelTicketUseCase.execute({ ticketId: 'ticket-1' })
 
+    const cancelledTicket = result._unsafeUnwrap()
     expect(cancelledTicket.status).toBe('cancelled')
     expect(cancelledTicket.cancelledAt).toEqual(FIXED_DATE)
   })
@@ -104,8 +128,8 @@ describe('CancelTicketUseCase', () => {
 
     await cancelTicketUseCase.execute({ ticketId: 'ticket-1' })
 
-    const persistedTicket = await ticketRepository.findById('ticket-1')
-    expect(persistedTicket?.status).toBe('cancelled')
+    const persistedTicketResult = await ticketRepository.findById('ticket-1')
+    expect(persistedTicketResult._unsafeUnwrap()?.status).toBe('cancelled')
   })
 
   it('records a TicketCancelled outbox message', async () => {
@@ -115,7 +139,8 @@ describe('CancelTicketUseCase', () => {
     await cancelTicketUseCase.execute({ ticketId: 'ticket-1' })
 
     // the inline dispatch already processed it, so it should no longer be pending
-    expect(await outboxRepository.findUnprocessed()).toHaveLength(0)
+    const pendingResult = await outboxRepository.findUnprocessed()
+    expect(pendingResult._unsafeUnwrap()).toHaveLength(0)
   })
 
   it('triggers refund issuance via the outbox dispatcher, reflecting the event refund policy', async () => {
@@ -124,30 +149,36 @@ describe('CancelTicketUseCase', () => {
 
     await cancelTicketUseCase.execute({ ticketId: 'ticket-1' })
 
-    const refund = await refundRepository.findByTicketId('ticket-1')
-    expect(refund?.amountInCents).toBe(800)
+    const refundResult = await refundRepository.findByTicketId('ticket-1')
+    expect(refundResult._unsafeUnwrap()?.amountInCents).toBe(800)
   })
 
   it('cancels the ticket even when the outbox dispatch fails to produce a refund', async () => {
     // no event seeded => RefundIssuer will fail when the dispatcher processes the message
     ticketRepository.seed(makeTicket())
 
-    const cancelledTicket = await cancelTicketUseCase.execute({ ticketId: 'ticket-1' })
+    const result = await cancelTicketUseCase.execute({ ticketId: 'ticket-1' })
 
-    expect(cancelledTicket.status).toBe('cancelled')
-    expect(await refundRepository.findByTicketId('ticket-1')).toBeNull()
-    expect(await outboxRepository.findUnprocessed()).toHaveLength(1)
+    expect(result._unsafeUnwrap().status).toBe('cancelled')
+
+    const refundResult = await refundRepository.findByTicketId('ticket-1')
+    expect(refundResult._unsafeUnwrap()).toBeNull()
+
+    const pendingResult = await outboxRepository.findUnprocessed()
+    expect(pendingResult._unsafeUnwrap()).toHaveLength(1)
   })
 
-  it('throws TicketNotFoundError when the ticket does not exist', async () => {
-    await expect(cancelTicketUseCase.execute({ ticketId: 'unknown-ticket' }))
-      .rejects.toThrow(TicketNotFoundError)
+  it('returns an error result with TicketNotFoundError when the ticket does not exist', async () => {
+    const result = await cancelTicketUseCase.execute({ ticketId: 'unknown-ticket' })
+
+    expect(result._unsafeUnwrapErr()).toBeInstanceOf(TicketNotFoundError)
   })
 
-  it('throws TicketAlreadyCancelledError when the ticket is already cancelled', async () => {
+  it('returns an error result with TicketAlreadyCancelledError when the ticket is already cancelled', async () => {
     ticketRepository.seed(makeTicket({ status: 'cancelled' }))
 
-    await expect(cancelTicketUseCase.execute({ ticketId: 'ticket-1' }))
-      .rejects.toThrow(TicketAlreadyCancelledError)
+    const result = await cancelTicketUseCase.execute({ ticketId: 'ticket-1' })
+
+    expect(result._unsafeUnwrapErr()).toBeInstanceOf(TicketAlreadyCancelledError)
   })
 })

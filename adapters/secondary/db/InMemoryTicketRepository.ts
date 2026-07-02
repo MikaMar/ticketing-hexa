@@ -1,14 +1,21 @@
+import { okAsync, type ResultAsync } from 'neverthrow'
 import type { TicketRepository } from '../../../domain/ports/TicketRepository'
 import type { Ticket } from '../../../domain/entities/Ticket'
+import type { RepositoryError } from '../../../domain/errors/RepositoryError'
 
 export class InMemoryTicketRepository implements TicketRepository {
   private store = new Map<string, Ticket>()
 
-  async findById(id: string): Promise<Ticket | null> { return this.store.get(id) ?? null }
-
-  async findByEventIdAndUserId(eventId: string, userId: string): Promise<Ticket | null> {
-    return [...this.store.values()].find(t => t.eventId === eventId && t.userId === userId) ?? null
+  findById(id: string): ResultAsync<Ticket | null, RepositoryError> {
+    return okAsync(this.store.get(id) ?? null)
   }
 
-  async save(ticket: Ticket): Promise<void> { this.store.set(ticket.id, ticket) }
+  findByEventIdAndUserId(eventId: string, userId: string): ResultAsync<Ticket | null, RepositoryError> {
+    return okAsync([...this.store.values()].find(t => t.eventId === eventId && t.userId === userId) ?? null)
+  }
+
+  save(ticket: Ticket): ResultAsync<void, RepositoryError> {
+    this.store.set(ticket.id, ticket)
+    return okAsync(undefined)
+  }
 }

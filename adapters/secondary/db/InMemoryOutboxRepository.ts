@@ -1,17 +1,23 @@
+import { okAsync, type ResultAsync } from 'neverthrow'
 import type { OutboxRepository } from '../../../domain/ports/OutboxRepository'
 import type { OutboxMessage } from '../../../domain/entities/OutboxMessage'
+import type { RepositoryError } from '../../../domain/errors/RepositoryError'
 
 export class InMemoryOutboxRepository implements OutboxRepository {
   private store = new Map<string, OutboxMessage>()
 
-  async save(message: OutboxMessage): Promise<void> { this.store.set(message.id, message) }
-
-  async findUnprocessed(): Promise<OutboxMessage[]> {
-    return [...this.store.values()].filter(m => m.processedAt === null)
+  save(message: OutboxMessage): ResultAsync<void, RepositoryError> {
+    this.store.set(message.id, message)
+    return okAsync(undefined)
   }
 
-  async markProcessed(id: string): Promise<void> {
+  findUnprocessed(): ResultAsync<OutboxMessage[], RepositoryError> {
+    return okAsync([...this.store.values()].filter(m => m.processedAt === null))
+  }
+
+  markProcessed(id: string): ResultAsync<void, RepositoryError> {
     const message = this.store.get(id)
     if (message) this.store.set(id, { ...message, processedAt: new Date() })
+    return okAsync(undefined)
   }
 }

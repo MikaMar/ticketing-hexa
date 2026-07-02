@@ -1,6 +1,5 @@
 import { Command } from 'commander'
 import type { BuyTicketUseCase } from '../../../../domain/use-cases/ticket/BuyTicketUseCase'
-import { DomainError } from '../../../../domain/errors/DomainError'
 
 export function makeBuyTicketCommand(buyTicketUseCase: BuyTicketUseCase): Command {
   return new Command('buy-ticket')
@@ -8,19 +7,17 @@ export function makeBuyTicketCommand(buyTicketUseCase: BuyTicketUseCase): Comman
     .requiredOption('--user-id <userId>', 'ID of the user purchasing the ticket')
     .requiredOption('--event-id <eventId>', 'ID of the event')
     .action(async (options: { userId: string; eventId: string }) => {
-      try {
-        const purchasedTicket = await buyTicketUseCase.execute({
-          userId: options.userId,
-          eventId: options.eventId,
-        })
-        console.log('Ticket purchased successfully:')
-        console.log(JSON.stringify(purchasedTicket, null, 2))
-      } catch (error) {
-        if (error instanceof DomainError) {
-          console.error(`Error: ${error.message}`)
-          process.exit(1)
-        }
-        throw error
+      const result = await buyTicketUseCase.execute({
+        userId: options.userId,
+        eventId: options.eventId,
+      })
+
+      if (result.isErr()) {
+        console.error(`Error: ${result.error.message}`)
+        process.exit(1)
       }
+
+      console.log('Ticket purchased successfully:')
+      console.log(JSON.stringify(result.value, null, 2))
     })
 }
