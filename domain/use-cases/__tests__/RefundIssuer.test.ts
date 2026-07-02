@@ -1,0 +1,164 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { RefundIssuer } from '../RefundIssuer'
+import { Event } from '../../entities/Event'
+import { Ticket } from '../../entities/Ticket'
+import { Refund } from '../../entities/Refund'
+import type { EventRepository } from '../../ports/EventRepository'
+import type { TicketRepository } from '../../ports/TicketRepository'
+import type { RefundRepository } from '../../ports/RefundRepository'
+import { TicketNotFoundError } from '../../errors/TicketNotFoundError'
+import { EventNotFoundError } from '../../errors/EventNotFoundError'
+
+// ── in-memory stubs ──────────────────────────────────────────────────────────
+
+class InMemoryEventRepository implements EventRepository {
+  private store = new Map<string, Event>()
+  seed(event: Event) { this.store.set(event.id, event) }
+  async findById(id: string) { return this.store.get(id) ?? null }
+  async save(event: Event) { this.store.set(event.id, event) }
+}
+
+class InMemoryTicketRepository implements TicketRepository {
+  private store = new Map<string, Ticket>()
+  seed(ticket: Ticket) { this.store.set(ticket.id, ticket) }
+  async findById(id: string) { return this.store.get(id) ?? null }
+  async findByEventIdAndUserId(eventId: string, userId: string) {
+    return [...this.store.values()].find(t => t.eventId === eventId && t.userId === userId) ?? null
+  }
+  async save(ticket: Ticket) { this.store.set(ticket.id, ticket) }
+}
+
+class InMemoryRefundRepository implements RefundRepository {
+  private store: Refund[] = []
+  async save(refund: Refund) { this.store.push(refund) }
+  async findByTicketId(ticketId: string) { return this.store.find(r => r.ticketId === ticketId) ?? null }
+}
+
+// ── fixtures ─────────────────────────────────────────────────────────────────
+
+const FIXED_DATE = new Date('2026-01-05T00:00:00Z')
+const PURCHASED_AT = new Date('2026-01-01T00:00:00Z')
+const FIXED_REFUND_ID = 'refund-id-1'
+const fixedClock = { now: () => FIXED_DATE }
+const fixedIdGenerator = { generate: () => FIXED_REFUND_ID }
+
+function makeEvent(overrides: Partial<{ refundEnabled: boolean; refundPercentage: number }> = {}) {
+  const { refundEnabled = true, refundPercentage = 80 } = overrides
+  return new Event('event-1', 'Concert', 'org-1', 100, 50, new Date('2026-12-01'), 1000, refundEnabled, refundPercentage)
+}
+
+function makeTicket(overrides: Partial<{
+  pricePaidInCents: number
+  feesInCents: number
+  rebateAmountInCents: number
+  rebateBeneficiary: 'organizer' | 'user' | null
+}> = {}) {
+  const {
+    pricePaidInCents = 1000,
+    feesInCents = 0,
+    rebateAmountInCents = 0,
+    rebateBeneficiary = null,
+  } = overrides
+
+  return new Ticket('ticket-1', 'event-1', 'user-1', 'active', PURCHASED_AT, pricePaidInCents, feesInCents, rebateAmountInCents, rebateBeneficiary)
+}
+
+// ── tests ────────────────────────────────────────────────────────────────────
+
+describe('RefundIssuer', () => {
+  let eventRepository: InMemoryEventRepository
+  let ticketRepository: InMemoryTicketRepository
+  let refundRepository: InMemoryRefundRepository
+  let refundIssuer: RefundIssuer
+
+  beforeEach(() => {
+    eventRepository = new InMemoryEventRepository()
+    ticketRepository = new InMemoryTicketRepository()
+    refundRepository = new InMemoryRefundRepository()
+    refundIssuer = new RefundIssuer(ticketRepository, eventRepository, refundRepository, fixedIdGenerator, fixedClock)
+  })
+
+  it('refunds pricePaidInCents times the event refundPercentage when refunds are enabled', async () => {
+    eventRepository.seed(makeEvent({ refundEnabled: true, refundPercentage: 80 }))
+    ticketRepository.seed(makeTicket({ pricePaidInCents: 1000 }))
+
+    const refund = await refundIssuer.execute({ ticketId: 'ticket-1', reason: 'cancellation' })
+
+    expect(refund.amountInCents).toBe(800)
+  })
+
+  it('refunds nothing when the event has refunds disabled', async () => {
+    eventRepository.seed(makeEvent({ refundEnabled: false, refundPercentage: 80 }))
+    ticketRepository.seed(makeTicket({ pricePaidInCents: 1000 }))
+
+    const refund = await refundIssuer.execute({ ticketId: 'ticket-1', reason: 'cancellation' })
+
+    expect(refund.amountInCents).toBe(0)
+  })
+
+  it('rounds the refunded amount to the nearest cent', async () => {
+    eventRepository.seed(makeEvent({ refundEnabled: true, refundPercentage: 33 }))
+    ticketRepository.seed(makeTicket({ pricePaidInCents: 1001 }))
+
+    const refund = await refundIssuer.execute({ ticketId: 'ticket-1', reason: 'cancellation' })
+
+    expect(refund.amountInCents).toBe(330)
+  })
+
+  it('reclaims a user-side rebate by deducting it from the refund', async () => {
+    eventRepository.seed(makeEvent({ refundEnabled: true, refundPercentage: 100 }))
+    ticketRepository.seed(makeTicket({
+      pricePaidInCents: 1000, feesInCents: 200, rebateAmountInCents: 150, rebateBeneficiary: 'user',
+    }))
+
+    const refund = await refundIssuer.execute({ ticketId: 'ticket-1', reason: 'cancellation' })
+
+    expect(refund.amountInCents).toBe(850)
+    expect(refund.rebateReclaimedAmountInCents).toBe(150)
+  })
+
+  it('never lets a reclaimed user rebate push the refund below zero', async () => {
+    eventRepository.seed(makeEvent({ refundEnabled: true, refundPercentage: 10 }))
+    ticketRepository.seed(makeTicket({
+      pricePaidInCents: 1000, feesInCents: 200, rebateAmountInCents: 150, rebateBeneficiary: 'user',
+    }))
+
+    const refund = await refundIssuer.execute({ ticketId: 'ticket-1', reason: 'cancellation' })
+
+    expect(refund.amountInCents).toBe(0)
+  })
+
+  it('records an organizer-side rebate as reclaimed without touching the refund amount', async () => {
+    eventRepository.seed(makeEvent({ refundEnabled: true, refundPercentage: 100 }))
+    ticketRepository.seed(makeTicket({
+      pricePaidInCents: 1000, feesInCents: 200, rebateAmountInCents: 150, rebateBeneficiary: 'organizer',
+    }))
+
+    const refund = await refundIssuer.execute({ ticketId: 'ticket-1', reason: 'cancellation' })
+
+    expect(refund.amountInCents).toBe(1000)
+    expect(refund.rebateReclaimedAmountInCents).toBe(150)
+  })
+
+  it('persists the refund', async () => {
+    eventRepository.seed(makeEvent())
+    ticketRepository.seed(makeTicket())
+
+    await refundIssuer.execute({ ticketId: 'ticket-1', reason: 'cancellation' })
+
+    const persistedRefund = await refundRepository.findByTicketId('ticket-1')
+    expect(persistedRefund?.id).toBe(FIXED_REFUND_ID)
+  })
+
+  it('throws TicketNotFoundError when the ticket does not exist', async () => {
+    await expect(refundIssuer.execute({ ticketId: 'unknown-ticket', reason: 'cancellation' }))
+      .rejects.toThrow(TicketNotFoundError)
+  })
+
+  it('throws EventNotFoundError when the ticket references an event that no longer exists', async () => {
+    ticketRepository.seed(makeTicket())
+
+    await expect(refundIssuer.execute({ ticketId: 'ticket-1', reason: 'cancellation' }))
+      .rejects.toThrow(EventNotFoundError)
+  })
+})

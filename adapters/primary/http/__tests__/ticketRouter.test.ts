@@ -2,9 +2,13 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { buildApp } from '../app'
 import { BuyTicketUseCase } from '../../../../domain/use-cases/BuyTicketUseCase'
 import { CancelTicketUseCase } from '../../../../domain/use-cases/CancelTicketUseCase'
+import { RefundIssuer } from '../../../../domain/use-cases/RefundIssuer'
+import { OutboxDispatcher } from '../../../../domain/use-cases/OutboxDispatcher'
 import { InMemoryEventRepository } from '../../../secondary/db/InMemoryEventRepository'
 import { InMemoryUserRepository } from '../../../secondary/db/InMemoryUserRepository'
 import { InMemoryTicketRepository } from '../../../secondary/db/InMemoryTicketRepository'
+import { InMemoryRefundRepository } from '../../../secondary/db/InMemoryRefundRepository'
+import { InMemoryOutboxRepository } from '../../../secondary/db/InMemoryOutboxRepository'
 import { Event } from '../../../../domain/entities/Event'
 import { User } from '../../../../domain/entities/User'
 import { Email } from '../../../../domain/value-objects/Email'
@@ -17,25 +21,22 @@ function buildTestApp() {
   const eventRepository = new InMemoryEventRepository()
   const userRepository = new InMemoryUserRepository()
   const ticketRepository = new InMemoryTicketRepository()
+  const refundRepository = new InMemoryRefundRepository()
+  const outboxRepository = new InMemoryOutboxRepository()
 
   eventRepository.seed(new Event(SEEDED_EVENT_ID, 'Techno Night', 'org-1', 200, 200, new Date('2026-12-31'), 1000))
   eventRepository.seed(new Event(REFUNDABLE_EVENT_ID, 'Jazz Night', 'org-1', 100, 100, new Date('2026-12-31'), 1000, true, 50))
   userRepository.seed(new User(SEEDED_USER_ID, Email.create('alice@example.com'), 'Alice'))
 
-  const buyTicket = new BuyTicketUseCase(
-    eventRepository,
-    userRepository,
-    ticketRepository,
-    { generate: () => crypto.randomUUID() },
-    { now: () => new Date() },
-  )
-  const cancelTicket = new CancelTicketUseCase(
-    ticketRepository,
-    eventRepository,
-    { now: () => new Date() },
-  )
+  const idGenerator = { generate: () => crypto.randomUUID() }
+  const clock = { now: () => new Date() }
 
-  return buildApp({ buyTicket, cancelTicket })
+  const buyTicket = new BuyTicketUseCase(eventRepository, userRepository, ticketRepository, idGenerator, clock)
+  const refundIssuer = new RefundIssuer(ticketRepository, eventRepository, refundRepository, idGenerator, clock)
+  const outboxDispatcher = new OutboxDispatcher(outboxRepository, refundIssuer)
+  const cancelTicket = new CancelTicketUseCase(ticketRepository, outboxRepository, idGenerator, clock, outboxDispatcher)
+
+  return buildApp({ buyTicket, cancelTicket, refundRepository })
 }
 
 describe('POST /tickets', () => {
@@ -115,14 +116,17 @@ describe('POST /tickets', () => {
     eventRepository.seed(new Event(SEEDED_EVENT_ID, 'Sold Out Concert', 'org-1', 100, 0, new Date('2026-12-31'), 1000))
     userRepository.seed(new User(SEEDED_USER_ID, Email.create('alice@example.com'), 'Alice'))
 
-    const buyTicket = new BuyTicketUseCase(
-      eventRepository, userRepository, ticketRepository,
-      { generate: () => crypto.randomUUID() },
-      { now: () => new Date() },
-    )
-    const cancelTicket = new CancelTicketUseCase(ticketRepository, eventRepository, { now: () => new Date() })
+    const refundRepository = new InMemoryRefundRepository()
+    const outboxRepository = new InMemoryOutboxRepository()
+    const idGenerator = { generate: () => crypto.randomUUID() }
+    const clock = { now: () => new Date() }
 
-    const soldOutApp = buildApp({ buyTicket, cancelTicket })
+    const buyTicket = new BuyTicketUseCase(eventRepository, userRepository, ticketRepository, idGenerator, clock)
+    const refundIssuer = new RefundIssuer(ticketRepository, eventRepository, refundRepository, idGenerator, clock)
+    const outboxDispatcher = new OutboxDispatcher(outboxRepository, refundIssuer)
+    const cancelTicket = new CancelTicketUseCase(ticketRepository, outboxRepository, idGenerator, clock, outboxDispatcher)
+
+    const soldOutApp = buildApp({ buyTicket, cancelTicket, refundRepository })
     const soldOutResponse = await soldOutApp.request('/tickets', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -55,41 +55,31 @@ describe('Ticket', () => {
     expect(ticket.rebateBeneficiary).toBeNull()
   })
 
-  it('has status active, no cancelledAt, refundedAmountInCents or rebateReclaimedAmountInCents before cancellation', () => {
+  it('has status active and no cancelledAt before cancellation', () => {
     const ticket = makeTicket()
     expect(ticket.status).toBe('active')
     expect(ticket.cancelledAt).toBeNull()
-    expect(ticket.refundedAmountInCents).toBeNull()
-    expect(ticket.rebateReclaimedAmountInCents).toBeNull()
   })
 
-  it('cancels an active ticket, recording status, cancelledAt, refundedAmountInCents and rebateReclaimedAmountInCents', () => {
-    const ticket = makeTicket({ feesInCents: 200, rebateAmountInCents: 150, rebateBeneficiary: 'user' })
+  it('cancels an active ticket, recording status and cancelledAt', () => {
+    const ticket = makeTicket()
 
-    ticket.cancel(640, CANCELLED_AT)
+    ticket.cancel(CANCELLED_AT)
 
     expect(ticket.status).toBe('cancelled')
     expect(ticket.cancelledAt).toEqual(CANCELLED_AT)
-    expect(ticket.refundedAmountInCents).toBe(640)
-    expect(ticket.rebateReclaimedAmountInCents).toBe(150)
-  })
-
-  it('records rebateReclaimedAmountInCents as 0 when no rebate had been applied', () => {
-    const ticket = makeTicket()
-    ticket.cancel(1000, CANCELLED_AT)
-    expect(ticket.rebateReclaimedAmountInCents).toBe(0)
   })
 
   it('throws TicketAlreadyCancelledError when cancelling an already cancelled ticket', () => {
     const ticket = makeTicket()
-    ticket.cancel(0, CANCELLED_AT)
+    ticket.cancel(CANCELLED_AT)
 
-    expect(() => ticket.cancel(0, CANCELLED_AT)).toThrow(TicketAlreadyCancelledError)
+    expect(() => ticket.cancel(CANCELLED_AT)).toThrow(TicketAlreadyCancelledError)
   })
 
-  it('serializes cancellation fields via toJSON', () => {
+  it('serializes purchase and cancellation fields via toJSON', () => {
     const ticket = makeTicket({ feesInCents: 200, rebateAmountInCents: 150, rebateBeneficiary: 'organizer' })
-    ticket.cancel(1000, CANCELLED_AT)
+    ticket.cancel(CANCELLED_AT)
 
     const serialized = JSON.parse(JSON.stringify(ticket))
 
@@ -102,8 +92,6 @@ describe('Ticket', () => {
       feesInCents: 200,
       rebateAmountInCents: 150,
       rebateBeneficiary: 'organizer',
-      refundedAmountInCents: 1000,
-      rebateReclaimedAmountInCents: 150,
     })
     expect(serialized.cancelledAt).toBe(CANCELLED_AT.toISOString())
   })
