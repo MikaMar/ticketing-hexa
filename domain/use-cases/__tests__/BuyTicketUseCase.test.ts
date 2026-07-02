@@ -43,8 +43,8 @@ const FIXED_TICKET_ID = 'ticket-id-1'
 const fixedClock = { now: () => FIXED_DATE }
 const fixedIdGenerator = { generate: () => FIXED_TICKET_ID }
 
-function makeEvent(availableSeats = 50) {
-  return new Event('event-1', 'Concert', 'org-1', 100, availableSeats, new Date('2026-12-01'))
+function makeEvent(availableSeats = 50, priceInCents = 1000) {
+  return new Event('event-1', 'Concert', 'org-1', 100, availableSeats, new Date('2026-12-01'), priceInCents)
 }
 
 function makeUser() {
@@ -83,6 +83,35 @@ describe('BuyTicketUseCase', () => {
     expect(createdTicket.userId).toBe('user-1')
     expect(createdTicket.status).toBe('active')
     expect(createdTicket.purchasedAt).toEqual(FIXED_DATE)
+  })
+
+  it('captures the event price as pricePaidInCents and defaults fees and rebate to zero', async () => {
+    eventRepository.seed(makeEvent(50, 2500))
+    userRepository.seed(makeUser())
+
+    const createdTicket = await buyTicketUseCase.execute({ userId: 'user-1', eventId: 'event-1' })
+
+    expect(createdTicket.pricePaidInCents).toBe(2500)
+    expect(createdTicket.feesInCents).toBe(0)
+    expect(createdTicket.rebateAmountInCents).toBe(0)
+    expect(createdTicket.rebateBeneficiary).toBeNull()
+  })
+
+  it('captures fees and rebate details from the command when provided', async () => {
+    eventRepository.seed(makeEvent(50, 2500))
+    userRepository.seed(makeUser())
+
+    const createdTicket = await buyTicketUseCase.execute({
+      userId: 'user-1',
+      eventId: 'event-1',
+      feesInCents: 300,
+      rebateAmountInCents: 100,
+      rebateBeneficiary: 'user',
+    })
+
+    expect(createdTicket.feesInCents).toBe(300)
+    expect(createdTicket.rebateAmountInCents).toBe(100)
+    expect(createdTicket.rebateBeneficiary).toBe('user')
   })
 
   it('decrements available seats after purchase', async () => {

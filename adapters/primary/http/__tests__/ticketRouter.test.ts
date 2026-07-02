@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { buildApp } from '../app'
 import { BuyTicketUseCase } from '../../../../domain/use-cases/BuyTicketUseCase'
+import { CancelTicketUseCase } from '../../../../domain/use-cases/CancelTicketUseCase'
 import { InMemoryEventRepository } from '../../../secondary/db/InMemoryEventRepository'
 import { InMemoryUserRepository } from '../../../secondary/db/InMemoryUserRepository'
 import { InMemoryTicketRepository } from '../../../secondary/db/InMemoryTicketRepository'
@@ -9,6 +10,7 @@ import { User } from '../../../../domain/entities/User'
 import { Email } from '../../../../domain/value-objects/Email'
 
 const SEEDED_EVENT_ID = 'event-1'
+const REFUNDABLE_EVENT_ID = 'event-refundable'
 const SEEDED_USER_ID = 'user-1'
 
 function buildTestApp() {
@@ -16,7 +18,8 @@ function buildTestApp() {
   const userRepository = new InMemoryUserRepository()
   const ticketRepository = new InMemoryTicketRepository()
 
-  eventRepository.seed(new Event(SEEDED_EVENT_ID, 'Techno Night', 'org-1', 200, 200, new Date('2026-12-31')))
+  eventRepository.seed(new Event(SEEDED_EVENT_ID, 'Techno Night', 'org-1', 200, 200, new Date('2026-12-31'), 1000))
+  eventRepository.seed(new Event(REFUNDABLE_EVENT_ID, 'Jazz Night', 'org-1', 100, 100, new Date('2026-12-31'), 1000, true, 50))
   userRepository.seed(new User(SEEDED_USER_ID, Email.create('alice@example.com'), 'Alice'))
 
   const buyTicket = new BuyTicketUseCase(
@@ -26,8 +29,13 @@ function buildTestApp() {
     { generate: () => crypto.randomUUID() },
     { now: () => new Date() },
   )
+  const cancelTicket = new CancelTicketUseCase(
+    ticketRepository,
+    eventRepository,
+    { now: () => new Date() },
+  )
 
-  return buildApp({ buyTicket })
+  return buildApp({ buyTicket, cancelTicket })
 }
 
 describe('POST /tickets', () => {
@@ -104,7 +112,7 @@ describe('POST /tickets', () => {
     const userRepository = new InMemoryUserRepository()
     const ticketRepository = new InMemoryTicketRepository()
 
-    eventRepository.seed(new Event(SEEDED_EVENT_ID, 'Sold Out Concert', 'org-1', 100, 0, new Date('2026-12-31')))
+    eventRepository.seed(new Event(SEEDED_EVENT_ID, 'Sold Out Concert', 'org-1', 100, 0, new Date('2026-12-31'), 1000))
     userRepository.seed(new User(SEEDED_USER_ID, Email.create('alice@example.com'), 'Alice'))
 
     const buyTicket = new BuyTicketUseCase(
@@ -112,8 +120,9 @@ describe('POST /tickets', () => {
       { generate: () => crypto.randomUUID() },
       { now: () => new Date() },
     )
+    const cancelTicket = new CancelTicketUseCase(ticketRepository, eventRepository, { now: () => new Date() })
 
-    const soldOutApp = buildApp({ buyTicket })
+    const soldOutApp = buildApp({ buyTicket, cancelTicket })
     const soldOutResponse = await soldOutApp.request('/tickets', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -121,5 +130,58 @@ describe('POST /tickets', () => {
     })
 
     expect(soldOutResponse.status).toBe(409)
+  })
+})
+
+describe('POST /tickets/:id/cancel', () => {
+  let app: ReturnType<typeof buildApp>
+
+  beforeEach(() => {
+    app = buildTestApp()
+  })
+
+  async function buyTicketFor(eventId: string) {
+    const response = await app.request('/tickets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: SEEDED_USER_ID, eventId }),
+    })
+    return response.json()
+  }
+
+  it('returns 200 with the refunded ticket when the event has refunds enabled', async () => {
+    const purchasedTicket = await buyTicketFor(REFUNDABLE_EVENT_ID)
+
+    const response = await app.request(`/tickets/${purchasedTicket.id}/cancel`, { method: 'POST' })
+
+    expect(response.status).toBe(200)
+    const cancelledTicket = await response.json()
+    expect(cancelledTicket.status).toBe('cancelled')
+    expect(cancelledTicket.refundedAmountInCents).toBe(500)
+  })
+
+  it('returns 200 with no refund when the event has refunds disabled', async () => {
+    const purchasedTicket = await buyTicketFor(SEEDED_EVENT_ID)
+
+    const response = await app.request(`/tickets/${purchasedTicket.id}/cancel`, { method: 'POST' })
+
+    expect(response.status).toBe(200)
+    const cancelledTicket = await response.json()
+    expect(cancelledTicket.refundedAmountInCents).toBe(0)
+  })
+
+  it('returns 404 when the ticket does not exist', async () => {
+    const response = await app.request('/tickets/unknown-ticket/cancel', { method: 'POST' })
+
+    expect(response.status).toBe(404)
+  })
+
+  it('returns 409 when the ticket is already cancelled', async () => {
+    const purchasedTicket = await buyTicketFor(REFUNDABLE_EVENT_ID)
+    await app.request(`/tickets/${purchasedTicket.id}/cancel`, { method: 'POST' })
+
+    const secondCancelResponse = await app.request(`/tickets/${purchasedTicket.id}/cancel`, { method: 'POST' })
+
+    expect(secondCancelResponse.status).toBe(409)
   })
 })
