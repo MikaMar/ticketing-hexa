@@ -3,6 +3,7 @@ import type { UserRepository } from '../../ports/UserRepository'
 import type { TicketRepository } from '../../ports/TicketRepository'
 import type { IdGenerator } from '../../ports/IdGenerator'
 import type { Clock } from '../../ports/Clock'
+import type { UseCase } from '../UseCase'
 import { Ticket, type RebateBeneficiary } from '../../entities/Ticket'
 import { EventNotFoundError } from '../../errors/EventNotFoundError'
 import { UserNotFoundError } from '../../errors/UserNotFoundError'
@@ -16,7 +17,7 @@ export interface BuyTicketCommand {
   rebateBeneficiary?: RebateBeneficiary
 }
 
-export class BuyTicketUseCase {
+export class BuyTicketUseCase implements UseCase<BuyTicketCommand, Ticket> {
   constructor(
     private readonly eventRepo: EventRepository,
     private readonly userRepo: UserRepository,

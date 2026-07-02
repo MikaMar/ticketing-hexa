@@ -1,6 +1,7 @@
 import type { EventRepository } from '../../ports/EventRepository'
 import type { OrganizationRepository } from '../../ports/OrganizationRepository'
 import type { IdGenerator } from '../../ports/IdGenerator'
+import type { UseCase } from '../UseCase'
 import { Event } from '../../entities/Event'
 import { OrganizationNotFoundError } from '../../errors/OrganizationNotFoundError'
 
@@ -14,7 +15,7 @@ export interface CreateEventCommand {
   refundPercentage?: number
 }
 
-export class CreateEventUseCase {
+export class CreateEventUseCase implements UseCase<CreateEventCommand, Event> {
   constructor(
     private readonly eventRepo: EventRepository,
     private readonly organizationRepo: OrganizationRepository,

@@ -1,3 +1,4 @@
+export * from './UseCase'
 export * from './ticket/BuyTicketUseCase'
 export * from './ticket/RefundIssuer'
 export * from './ticket/OutboxDispatcher'

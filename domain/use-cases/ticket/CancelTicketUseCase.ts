@@ -3,6 +3,7 @@ import type { OutboxRepository } from '../../ports/OutboxRepository'
 import type { IdGenerator } from '../../ports/IdGenerator'
 import type { Clock } from '../../ports/Clock'
 import type { OutboxDispatcher } from './OutboxDispatcher'
+import type { UseCase } from '../UseCase'
 import { Ticket } from '../../entities/Ticket'
 import { TicketNotFoundError } from '../../errors/TicketNotFoundError'
 
@@ -10,7 +11,7 @@ export interface CancelTicketCommand {
   ticketId: string
 }
 
-export class CancelTicketUseCase {
+export class CancelTicketUseCase implements UseCase<CancelTicketCommand, Ticket> {
   constructor(
     private readonly ticketRepo: TicketRepository,
     private readonly outboxRepo: OutboxRepository,
