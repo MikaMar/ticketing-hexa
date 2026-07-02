@@ -11,10 +11,15 @@ export class Event {
     public readonly capacity: number,
     availableSeats: number,
     public readonly date: Date,
+    public readonly priceInCents: number,
+    public readonly refundEnabled: boolean = false,
+    public readonly refundPercentage: number = 0,
   ) {
     if (capacity < 0) throw new InvalidEventError('Capacity cannot be negative')
     if (availableSeats < 0) throw new InvalidEventError('Available seats cannot be negative')
     if (availableSeats > capacity) throw new InvalidEventError('Available seats cannot exceed capacity')
+    if (priceInCents < 0) throw new InvalidEventError('priceInCents cannot be negative')
+    if (refundPercentage < 0 || refundPercentage > 100) throw new InvalidEventError('refundPercentage must be between 0 and 100')
     this._availableSeats = availableSeats
   }
 

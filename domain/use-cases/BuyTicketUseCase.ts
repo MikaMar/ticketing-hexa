@@ -3,7 +3,7 @@ import type { UserRepository } from '../ports/UserRepository'
 import type { TicketRepository } from '../ports/TicketRepository'
 import type { IdGenerator } from '../ports/IdGenerator'
 import type { Clock } from '../ports/Clock'
-import { Ticket } from '../entities/Ticket'
+import { Ticket, type RebateBeneficiary } from '../entities/Ticket'
 import { EventNotFoundError } from '../errors/EventNotFoundError'
 import { UserNotFoundError } from '../errors/UserNotFoundError'
 import { TicketAlreadyPurchasedError } from '../errors/TicketAlreadyPurchasedError'
@@ -11,6 +11,9 @@ import { TicketAlreadyPurchasedError } from '../errors/TicketAlreadyPurchasedErr
 export interface BuyTicketCommand {
   userId: string
   eventId: string
+  feesInCents?: number
+  rebateAmountInCents?: number
+  rebateBeneficiary?: RebateBeneficiary
 }
 
 export class BuyTicketUseCase {
@@ -42,6 +45,10 @@ export class BuyTicketUseCase {
       user.id,
       'active',
       this.clock.now(),
+      event.priceInCents,
+      command.feesInCents ?? 0,
+      command.rebateAmountInCents ?? 0,
+      command.rebateBeneficiary ?? null,
     )
 
     await Promise.all([

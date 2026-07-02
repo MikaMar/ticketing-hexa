@@ -29,6 +29,9 @@ class InMemoryUserRepository implements UserRepository {
 
 class InMemoryTicketRepository implements TicketRepository {
   private store: Ticket[] = []
+  async findById(id: string) {
+    return this.store.find(ticket => ticket.id === id) ?? null
+  }
   async findByEventIdAndUserId(eventId: string, userId: string) {
     return this.store.find(ticket => ticket.eventId === eventId && ticket.userId === userId) ?? null
   }

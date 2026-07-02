@@ -1,5 +1,7 @@
 export * from './EventRepository'
 export * from './UserRepository'
 export * from './TicketRepository'
+export * from './RefundRepository'
+export * from './OutboxRepository'
 export * from './IdGenerator'
 export * from './Clock'
