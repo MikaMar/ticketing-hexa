@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import type { BuyTicketUseCase } from '../../../../domain/use-cases/BuyTicketUseCase'
+import type { BuyTicketUseCase } from '../../../../domain/use-cases/ticket/BuyTicketUseCase'
 import { EventNotFoundError } from '../../../../domain/errors/EventNotFoundError'
 import { UserNotFoundError } from '../../../../domain/errors/UserNotFoundError'
 import { EventFullError } from '../../../../domain/errors/EventFullError'

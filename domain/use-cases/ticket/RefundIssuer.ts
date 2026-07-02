@@ -1,11 +1,11 @@
-import type { TicketRepository } from '../ports/TicketRepository'
-import type { EventRepository } from '../ports/EventRepository'
-import type { RefundRepository } from '../ports/RefundRepository'
-import type { IdGenerator } from '../ports/IdGenerator'
-import type { Clock } from '../ports/Clock'
-import { Refund, type RefundReason } from '../entities/Refund'
-import { TicketNotFoundError } from '../errors/TicketNotFoundError'
-import { EventNotFoundError } from '../errors/EventNotFoundError'
+import type { TicketRepository } from '../../ports/TicketRepository'
+import type { EventRepository } from '../../ports/EventRepository'
+import type { RefundRepository } from '../../ports/RefundRepository'
+import type { IdGenerator } from '../../ports/IdGenerator'
+import type { Clock } from '../../ports/Clock'
+import { Refund, type RefundReason } from '../../entities/Refund'
+import { TicketNotFoundError } from '../../errors/TicketNotFoundError'
+import { EventNotFoundError } from '../../errors/EventNotFoundError'
 
 export interface RefundTicketCommand {
   ticketId: string

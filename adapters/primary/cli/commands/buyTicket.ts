@@ -1,5 +1,5 @@
 import { Command } from 'commander'
-import type { BuyTicketUseCase } from '../../../../domain/use-cases/BuyTicketUseCase'
+import type { BuyTicketUseCase } from '../../../../domain/use-cases/ticket/BuyTicketUseCase'
 import { DomainError } from '../../../../domain/errors/DomainError'
 
 export function makeBuyTicketCommand(buyTicketUseCase: BuyTicketUseCase): Command {

@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
-import type { BuyTicketUseCase } from '../../../domain/use-cases/BuyTicketUseCase'
-import type { CancelTicketUseCase } from '../../../domain/use-cases/CancelTicketUseCase'
+import type { BuyTicketUseCase } from '../../../domain/use-cases/ticket/BuyTicketUseCase'
+import type { CancelTicketUseCase } from '../../../domain/use-cases/ticket/CancelTicketUseCase'
 import type { RefundRepository } from '../../../domain/ports/RefundRepository'
 import { makeTicketRouter } from './ticketRouter'
 

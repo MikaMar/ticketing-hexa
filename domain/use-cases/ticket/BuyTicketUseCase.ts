@@ -1,12 +1,12 @@
-import type { EventRepository } from '../ports/EventRepository'
-import type { UserRepository } from '../ports/UserRepository'
-import type { TicketRepository } from '../ports/TicketRepository'
-import type { IdGenerator } from '../ports/IdGenerator'
-import type { Clock } from '../ports/Clock'
-import { Ticket, type RebateBeneficiary } from '../entities/Ticket'
-import { EventNotFoundError } from '../errors/EventNotFoundError'
-import { UserNotFoundError } from '../errors/UserNotFoundError'
-import { TicketAlreadyPurchasedError } from '../errors/TicketAlreadyPurchasedError'
+import type { EventRepository } from '../../ports/EventRepository'
+import type { UserRepository } from '../../ports/UserRepository'
+import type { TicketRepository } from '../../ports/TicketRepository'
+import type { IdGenerator } from '../../ports/IdGenerator'
+import type { Clock } from '../../ports/Clock'
+import { Ticket, type RebateBeneficiary } from '../../entities/Ticket'
+import { EventNotFoundError } from '../../errors/EventNotFoundError'
+import { UserNotFoundError } from '../../errors/UserNotFoundError'
+import { TicketAlreadyPurchasedError } from '../../errors/TicketAlreadyPurchasedError'
 
 export interface BuyTicketCommand {
   userId: string

@@ -1,5 +1,5 @@
 import { Command } from 'commander'
-import type { CancelTicketUseCase } from '../../../../domain/use-cases/CancelTicketUseCase'
+import type { CancelTicketUseCase } from '../../../../domain/use-cases/ticket/CancelTicketUseCase'
 import { DomainError } from '../../../../domain/errors/DomainError'
 
 export function makeCancelTicketCommand(cancelTicketUseCase: CancelTicketUseCase): Command {
