@@ -1,6 +1,6 @@
 import type { ResultAsync } from 'neverthrow'
-import type { Ticket } from '../entities/Ticket'
-import type { RepositoryError } from '../errors/RepositoryError'
+import type { Ticket } from '../../entities/Ticket'
+import type { RepositoryError } from '../../errors/RepositoryError'
 
 export interface TicketRepository {
   findById(id: string): ResultAsync<Ticket | null, RepositoryError>

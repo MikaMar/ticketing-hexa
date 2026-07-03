@@ -1,4 +1,4 @@
-import type { OutboxRepository } from '../../ports/OutboxRepository'
+import type { OutboxRepository } from '../../ports/repositories/OutboxRepository'
 import type { RefundIssuer } from './RefundIssuer'
 
 export class OutboxDispatcher {

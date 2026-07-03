@@ -1,5 +1,5 @@
 import { okAsync, type ResultAsync } from 'neverthrow'
-import type { TicketRepository } from '../../../domain/ports/TicketRepository'
+import type { TicketRepository } from '../../../domain/ports/repositories/TicketRepository'
 import type { Ticket } from '../../../domain/entities/Ticket'
 import type { RepositoryError } from '../../../domain/errors/RepositoryError'
 

@@ -1,5 +1,5 @@
 import { okAsync, type ResultAsync } from 'neverthrow'
-import type { EventRepository } from '../../../domain/ports/EventRepository'
+import type { EventRepository } from '../../../domain/ports/repositories/EventRepository'
 import type { Event } from '../../../domain/entities/Event'
 import type { RepositoryError } from '../../../domain/errors/RepositoryError'
 

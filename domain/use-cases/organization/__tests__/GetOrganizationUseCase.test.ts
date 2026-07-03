@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { okAsync, type ResultAsync } from 'neverthrow'
 import { GetOrganizationUseCase } from '../GetOrganizationUseCase'
 import { Organization } from '../../../entities/Organization'
-import type { OrganizationRepository } from '../../../ports/OrganizationRepository'
+import type { OrganizationRepository } from '../../../ports/repositories/OrganizationRepository'
 import type { RepositoryError } from '../../../errors/RepositoryError'
 import { OrganizationNotFoundError } from '../../../errors/OrganizationNotFoundError'
 

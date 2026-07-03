@@ -1,6 +1,6 @@
 import { ok, err, type Result } from 'neverthrow'
-import type { EventRepository } from '../../ports/EventRepository'
-import type { OrganizationRepository } from '../../ports/OrganizationRepository'
+import type { EventRepository } from '../../ports/repositories/EventRepository'
+import type { OrganizationRepository } from '../../ports/repositories/OrganizationRepository'
 import type { IdGenerator } from '../../ports/IdGenerator'
 import type { UseCase } from '../UseCase'
 import type { RepositoryError } from '../../errors/RepositoryError'

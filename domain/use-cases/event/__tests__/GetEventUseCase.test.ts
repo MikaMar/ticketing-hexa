@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { okAsync, type ResultAsync } from 'neverthrow'
 import { GetEventUseCase } from '../GetEventUseCase'
 import { Event } from '../../../entities/Event'
-import type { EventRepository } from '../../../ports/EventRepository'
+import type { EventRepository } from '../../../ports/repositories/EventRepository'
 import type { RepositoryError } from '../../../errors/RepositoryError'
 import { EventNotFoundError } from '../../../errors/EventNotFoundError'
 

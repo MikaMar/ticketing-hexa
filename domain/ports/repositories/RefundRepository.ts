@@ -1,6 +1,6 @@
 import type { ResultAsync } from 'neverthrow'
-import type { Refund } from '../entities/Refund'
-import type { RepositoryError } from '../errors/RepositoryError'
+import type { Refund } from '../../entities/Refund'
+import type { RepositoryError } from '../../errors/RepositoryError'
 
 export interface RefundRepository {
   save(refund: Refund): ResultAsync<void, RepositoryError>

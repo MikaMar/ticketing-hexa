@@ -1,5 +1,5 @@
 import { okAsync, type ResultAsync } from 'neverthrow'
-import type { OutboxRepository } from '../../../domain/ports/OutboxRepository'
+import type { OutboxRepository } from '../../../domain/ports/repositories/OutboxRepository'
 import type { OutboxMessage } from '../../../domain/entities/OutboxMessage'
 import type { RepositoryError } from '../../../domain/errors/RepositoryError'
 

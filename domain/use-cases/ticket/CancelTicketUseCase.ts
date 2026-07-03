@@ -1,6 +1,6 @@
 import { ok, err, type Result } from 'neverthrow'
-import type { TicketRepository } from '../../ports/TicketRepository'
-import type { OutboxRepository } from '../../ports/OutboxRepository'
+import type { TicketRepository } from '../../ports/repositories/TicketRepository'
+import type { OutboxRepository } from '../../ports/repositories/OutboxRepository'
 import type { IdGenerator } from '../../ports/IdGenerator'
 import type { Clock } from '../../ports/Clock'
 import type { OutboxDispatcher } from './OutboxDispatcher'
