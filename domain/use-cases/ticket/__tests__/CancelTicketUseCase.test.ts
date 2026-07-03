@@ -10,7 +10,7 @@ import type { EventRepository } from '../../../ports/repositories/EventRepositor
 import type { TicketRepository } from '../../../ports/repositories/TicketRepository'
 import type { RefundRepository } from '../../../ports/repositories/RefundRepository'
 import type { OutboxRepository } from '../../../ports/repositories/OutboxRepository'
-import type { OutboxMessage } from '../../../entities/OutboxMessage'
+import type { OutboxMessage } from '../../../events/OutboxMessage'
 import type { RepositoryError } from '../../../errors/RepositoryError'
 import { TicketNotFoundError } from '../../../errors/TicketNotFoundError'
 import { TicketAlreadyCancelledError } from '../../../errors/TicketAlreadyCancelledError'

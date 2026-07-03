@@ -1,5 +1,5 @@
 import type { ResultAsync } from 'neverthrow'
-import type { OutboxMessage } from '../../entities/OutboxMessage'
+import type { OutboxMessage } from '../../events/OutboxMessage'
 import type { RepositoryError } from '../../errors/RepositoryError'
 
 export interface OutboxRepository {

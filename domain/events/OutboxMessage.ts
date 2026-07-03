@@ -1,4 +1,4 @@
-import type { TicketCancelledPayload } from '../events/TicketCancelled'
+import type { TicketCancelledPayload } from './TicketCancelled'
 
 export type OutboxEventType = 'TicketCancelled'
 

@@ -1,6 +1,6 @@
 import { okAsync, type ResultAsync } from 'neverthrow'
 import type { OutboxRepository } from '../../../domain/ports/repositories/OutboxRepository'
-import type { OutboxMessage } from '../../../domain/entities/OutboxMessage'
+import type { OutboxMessage } from '../../../domain/events/OutboxMessage'
 import type { RepositoryError } from '../../../domain/errors/RepositoryError'
 
 export class InMemoryOutboxRepository implements OutboxRepository {
