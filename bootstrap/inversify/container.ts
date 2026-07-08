@@ -5,6 +5,7 @@ import { InMemoryUserRepository } from '../../adapters/secondary/db/InMemoryUser
 import { InMemoryTicketRepository } from '../../adapters/secondary/db/InMemoryTicketRepository'
 import { InMemoryRefundRepository } from '../../adapters/secondary/db/InMemoryRefundRepository'
 import { InMemoryOutboxRepository } from '../../adapters/secondary/db/InMemoryOutboxRepository'
+import { InMemoryUnitOfWork } from '../../adapters/secondary/db/InMemoryUnitOfWork'
 import { BuyTicketUseCase } from '../../domain/use-cases/ticket/BuyTicketUseCase'
 import { RefundIssuer } from '../../domain/use-cases/ticket/RefundIssuer'
 import { OutboxDispatcher } from '../../domain/use-cases/ticket/OutboxDispatcher'
@@ -40,12 +41,15 @@ decorate(injectable(), OutboxDispatcher)
 decorate(inject(TYPES.OutboxRepository) as ParameterDecorator, OutboxDispatcher, 0)
 decorate(inject(TYPES.RefundIssuer) as ParameterDecorator, OutboxDispatcher, 1)
 
+decorate(injectable(), InMemoryUnitOfWork)
+decorate(inject(TYPES.EventRepository) as ParameterDecorator, InMemoryUnitOfWork, 0)
+decorate(inject(TYPES.UserRepository) as ParameterDecorator, InMemoryUnitOfWork, 1)
+decorate(inject(TYPES.TicketRepository) as ParameterDecorator, InMemoryUnitOfWork, 2)
+
 decorate(injectable(), BuyTicketUseCase)
-decorate(inject(TYPES.EventRepository) as ParameterDecorator, BuyTicketUseCase, 0)
-decorate(inject(TYPES.UserRepository) as ParameterDecorator, BuyTicketUseCase, 1)
-decorate(inject(TYPES.TicketRepository) as ParameterDecorator, BuyTicketUseCase, 2)
-decorate(inject(TYPES.IdGenerator) as ParameterDecorator, BuyTicketUseCase, 3)
-decorate(inject(TYPES.Clock) as ParameterDecorator, BuyTicketUseCase, 4)
+decorate(inject(TYPES.UnitOfWork) as ParameterDecorator, BuyTicketUseCase, 0)
+decorate(inject(TYPES.IdGenerator) as ParameterDecorator, BuyTicketUseCase, 1)
+decorate(inject(TYPES.Clock) as ParameterDecorator, BuyTicketUseCase, 2)
 
 decorate(injectable(), CancelTicketUseCase)
 decorate(inject(TYPES.TicketRepository) as ParameterDecorator, CancelTicketUseCase, 0)
@@ -65,6 +69,7 @@ export function buildInversifyContainer(): Container {
   container.bind(TYPES.TicketRepository).to(InMemoryTicketRepository).inSingletonScope()
   container.bind(TYPES.RefundRepository).to(InMemoryRefundRepository).inSingletonScope()
   container.bind(TYPES.OutboxRepository).to(InMemoryOutboxRepository).inSingletonScope()
+  container.bind(TYPES.UnitOfWork).to(InMemoryUnitOfWork).inSingletonScope()
 
   container.bind(TYPES.RefundIssuer).to(RefundIssuer).inSingletonScope()
   container.bind(TYPES.OutboxDispatcher).to(OutboxDispatcher).inSingletonScope()

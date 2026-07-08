@@ -6,6 +6,7 @@ export const TYPES = {
   TicketRepository: Symbol.for('TicketRepository'),
   RefundRepository: Symbol.for('RefundRepository'),
   OutboxRepository: Symbol.for('OutboxRepository'),
+  UnitOfWork: Symbol.for('UnitOfWork'),
   RefundIssuer: Symbol.for('RefundIssuer'),
   OutboxDispatcher: Symbol.for('OutboxDispatcher'),
   BuyTicketUseCase: Symbol.for('BuyTicketUseCase'),

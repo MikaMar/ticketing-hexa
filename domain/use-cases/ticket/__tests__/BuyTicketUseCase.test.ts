@@ -1,54 +1,18 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { okAsync, type ResultAsync } from 'neverthrow'
+import { errAsync, type ResultAsync } from 'neverthrow'
 import { BuyTicketUseCase } from '../BuyTicketUseCase'
 import { Event } from '../../../entities/Event'
 import { User } from '../../../entities/User'
 import { Email } from '../../../value-objects/Email'
-import { Ticket } from '../../../entities/Ticket'
-import type { EventRepository } from '../../../ports/repositories/EventRepository'
-import type { UserRepository } from '../../../ports/repositories/UserRepository'
-import type { TicketRepository } from '../../../ports/repositories/TicketRepository'
-import type { RepositoryError } from '../../../errors/RepositoryError'
+import { RepositoryError } from '../../../errors/RepositoryError'
 import { EventNotFoundError } from '../../../errors/EventNotFoundError'
 import { UserNotFoundError } from '../../../errors/UserNotFoundError'
 import { EventFullError } from '../../../errors/EventFullError'
 import { TicketAlreadyPurchasedError } from '../../../errors/TicketAlreadyPurchasedError'
-
-// ── in-memory stubs ──────────────────────────────────────────────────────────
-
-class InMemoryEventRepository implements EventRepository {
-  private store = new Map<string, Event>()
-  seed(event: Event) { this.store.set(event.id, event) }
-  findById(id: string): ResultAsync<Event | null, RepositoryError> {
-    return okAsync(this.store.get(id) ?? null)
-  }
-  save(event: Event): ResultAsync<void, RepositoryError> {
-    this.store.set(event.id, event)
-    return okAsync(undefined)
-  }
-}
-
-class InMemoryUserRepository implements UserRepository {
-  private store = new Map<string, User>()
-  seed(user: User) { this.store.set(user.id, user) }
-  findById(id: string): ResultAsync<User | null, RepositoryError> {
-    return okAsync(this.store.get(id) ?? null)
-  }
-}
-
-class InMemoryTicketRepository implements TicketRepository {
-  private store: Ticket[] = []
-  findById(id: string): ResultAsync<Ticket | null, RepositoryError> {
-    return okAsync(this.store.find(ticket => ticket.id === id) ?? null)
-  }
-  findByEventIdAndUserId(eventId: string, userId: string): ResultAsync<Ticket | null, RepositoryError> {
-    return okAsync(this.store.find(ticket => ticket.eventId === eventId && ticket.userId === userId) ?? null)
-  }
-  save(ticket: Ticket): ResultAsync<void, RepositoryError> {
-    this.store.push(ticket)
-    return okAsync(undefined)
-  }
-}
+import { InMemoryEventRepository } from '../../../../adapters/secondary/db/InMemoryEventRepository'
+import { InMemoryUserRepository } from '../../../../adapters/secondary/db/InMemoryUserRepository'
+import { InMemoryTicketRepository } from '../../../../adapters/secondary/db/InMemoryTicketRepository'
+import { InMemoryUnitOfWork } from '../../../../adapters/secondary/db/InMemoryUnitOfWork'
 
 // ── fixtures ─────────────────────────────────────────────────────────────────
 
@@ -56,14 +20,18 @@ const FIXED_DATE = new Date('2026-01-01T00:00:00Z')
 const FIXED_TICKET_ID = 'ticket-id-1'
 
 const fixedClock = { now: () => FIXED_DATE }
-const fixedIdGenerator = { generate: () => FIXED_TICKET_ID }
+
+function makeSequentialIdGenerator() {
+  let counter = 0
+  return { generate: () => `ticket-id-${++counter}` }
+}
 
 function makeEvent(availableSeats = 50, priceInCents = 1000) {
   return new Event('event-1', 'Concert', 'org-1', 100, availableSeats, new Date('2026-12-01'), priceInCents)
 }
 
-function makeUser() {
-  return new User('user-1', Email.create('alice@example.com'), 'Alice')
+function makeUser(id = 'user-1', email = 'alice@example.com', name = 'Alice') {
+  return new User(id, Email.create(email), name)
 }
 
 // ── tests ────────────────────────────────────────────────────────────────────
@@ -72,19 +40,15 @@ describe('BuyTicketUseCase', () => {
   let eventRepository: InMemoryEventRepository
   let userRepository: InMemoryUserRepository
   let ticketRepository: InMemoryTicketRepository
+  let unitOfWork: InMemoryUnitOfWork
   let buyTicketUseCase: BuyTicketUseCase
 
   beforeEach(() => {
     eventRepository = new InMemoryEventRepository()
     userRepository = new InMemoryUserRepository()
     ticketRepository = new InMemoryTicketRepository()
-    buyTicketUseCase = new BuyTicketUseCase(
-      eventRepository,
-      userRepository,
-      ticketRepository,
-      fixedIdGenerator,
-      fixedClock,
-    )
+    unitOfWork = new InMemoryUnitOfWork(eventRepository, userRepository, ticketRepository)
+    buyTicketUseCase = new BuyTicketUseCase(unitOfWork, makeSequentialIdGenerator(), fixedClock)
   })
 
   it('creates a ticket when event and user exist', async () => {
@@ -133,8 +97,7 @@ describe('BuyTicketUseCase', () => {
   })
 
   it('decrements available seats after purchase', async () => {
-    const eventWithSeats = makeEvent(10)
-    eventRepository.seed(eventWithSeats)
+    eventRepository.seed(makeEvent(10))
     userRepository.seed(makeUser())
 
     await buyTicketUseCase.execute({ userId: 'user-1', eventId: 'event-1' })
@@ -177,5 +140,50 @@ describe('BuyTicketUseCase', () => {
     const result = await buyTicketUseCase.execute({ userId: 'user-1', eventId: 'event-1' })
 
     expect(result._unsafeUnwrapErr()).toBeInstanceOf(TicketAlreadyPurchasedError)
+  })
+
+  // ── transactional behaviour ────────────────────────────────────────────────
+
+  describe('transactional behaviour', () => {
+    it('prevents overselling when two purchases race for the last seat', async () => {
+      eventRepository.seed(makeEvent(1))
+      userRepository.seed(makeUser('user-1', 'alice@example.com', 'Alice'))
+      userRepository.seed(makeUser('user-2', 'bob@example.com', 'Bob'))
+
+      const results = await Promise.all([
+        buyTicketUseCase.execute({ userId: 'user-1', eventId: 'event-1' }),
+        buyTicketUseCase.execute({ userId: 'user-2', eventId: 'event-1' }),
+      ])
+
+      expect(results.filter(r => r.isOk())).toHaveLength(1)
+      const failure = results.find(r => r.isErr())
+      expect(failure?._unsafeUnwrapErr()).toBeInstanceOf(EventFullError)
+
+      const finalEvent = (await eventRepository.findById('event-1'))._unsafeUnwrap()
+      expect(finalEvent?.availableSeats).toBe(0)
+    })
+
+    it('rolls back the ticket write when persisting the event fails', async () => {
+      class FailingEventSaveRepository extends InMemoryEventRepository {
+        override save(): ResultAsync<void, RepositoryError> {
+          return errAsync(new RepositoryError('write failed'))
+        }
+      }
+      const failingEventRepository = new FailingEventSaveRepository()
+      failingEventRepository.seed(makeEvent(10))
+      userRepository.seed(makeUser())
+      const useCase = new BuyTicketUseCase(
+        new InMemoryUnitOfWork(failingEventRepository, userRepository, ticketRepository),
+        makeSequentialIdGenerator(),
+        fixedClock,
+      )
+
+      const result = await useCase.execute({ userId: 'user-1', eventId: 'event-1' })
+
+      expect(result._unsafeUnwrapErr()).toBeInstanceOf(RepositoryError)
+      // The ticket saved before the failing event write must have been rolled back.
+      const orphanTicket = (await ticketRepository.findByEventIdAndUserId('event-1', 'user-1'))._unsafeUnwrap()
+      expect(orphanTicket).toBeNull()
+    })
   })
 })

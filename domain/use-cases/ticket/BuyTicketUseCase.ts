@@ -1,7 +1,5 @@
 import { ok, err, type Result } from 'neverthrow'
-import type { EventRepository } from '../../ports/repositories/EventRepository'
-import type { UserRepository } from '../../ports/repositories/UserRepository'
-import type { TicketRepository } from '../../ports/repositories/TicketRepository'
+import type { UnitOfWork, TransactionContext } from '../../ports/UnitOfWork'
 import type { IdGenerator } from '../../ports/IdGenerator'
 import type { Clock } from '../../ports/Clock'
 import type { UseCase } from '../UseCase'
@@ -29,29 +27,33 @@ export type BuyTicketError =
 
 export class BuyTicketUseCase implements UseCase<BuyTicketCommand, Ticket, BuyTicketError> {
   constructor(
-    private readonly eventRepo: EventRepository,
-    private readonly userRepo: UserRepository,
-    private readonly ticketRepo: TicketRepository,
+    private readonly unitOfWork: UnitOfWork,
     private readonly idGenerator: IdGenerator,
     private readonly clock: Clock,
   ) {}
 
-  async execute(command: BuyTicketCommand): Promise<Result<Ticket, BuyTicketError>> {
-    const [eventResult, userResult] = await Promise.all([
-      this.eventRepo.findById(command.eventId),
-      this.userRepo.findById(command.userId),
-    ])
+  execute(command: BuyTicketCommand): Promise<Result<Ticket, BuyTicketError>> {
+    // The whole read-check-write sequence runs in a single transaction:
+    // isolation prevents two concurrent purchases from both seeing the last
+    // seat, and any error (returned or thrown) rolls back partial writes.
+    return this.unitOfWork.run(tx => this.buyTicket(tx, command))
+  }
 
+  private async buyTicket(
+    tx: TransactionContext,
+    command: BuyTicketCommand,
+  ): Promise<Result<Ticket, BuyTicketError>> {
+    const eventResult = await tx.eventRepository.findById(command.eventId)
     if (eventResult.isErr()) return err(eventResult.error)
-    if (userResult.isErr()) return err(userResult.error)
-
     const event = eventResult.value
-    const user = userResult.value
-
     if (!event) return err(new EventNotFoundError(command.eventId))
+
+    const userResult = await tx.userRepository.findById(command.userId)
+    if (userResult.isErr()) return err(userResult.error)
+    const user = userResult.value
     if (!user) return err(new UserNotFoundError(command.userId))
 
-    const existingResult = await this.ticketRepo.findByEventIdAndUserId(command.eventId, command.userId)
+    const existingResult = await tx.ticketRepository.findByEventIdAndUserId(command.eventId, command.userId)
     if (existingResult.isErr()) return err(existingResult.error)
     if (existingResult.value) return err(new TicketAlreadyPurchasedError(command.eventId, command.userId))
 
@@ -70,12 +72,10 @@ export class BuyTicketUseCase implements UseCase<BuyTicketCommand, Ticket, BuyTi
       command.rebateBeneficiary ?? null,
     )
 
-    const [saveTicketResult, saveEventResult] = await Promise.all([
-      this.ticketRepo.save(ticket),
-      this.eventRepo.save(event),
-    ])
-
+    const saveTicketResult = await tx.ticketRepository.save(ticket)
     if (saveTicketResult.isErr()) return err(saveTicketResult.error)
+
+    const saveEventResult = await tx.eventRepository.save(event)
     if (saveEventResult.isErr()) return err(saveEventResult.error)
 
     return ok(ticket)

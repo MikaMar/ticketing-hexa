@@ -9,6 +9,7 @@ import { InMemoryUserRepository } from '../../../secondary/db/InMemoryUserReposi
 import { InMemoryTicketRepository } from '../../../secondary/db/InMemoryTicketRepository'
 import { InMemoryRefundRepository } from '../../../secondary/db/InMemoryRefundRepository'
 import { InMemoryOutboxRepository } from '../../../secondary/db/InMemoryOutboxRepository'
+import { InMemoryUnitOfWork } from '../../../secondary/db/InMemoryUnitOfWork'
 import { Event } from '../../../../domain/entities/Event'
 import { User } from '../../../../domain/entities/User'
 import { Email } from '../../../../domain/value-objects/Email'
@@ -31,7 +32,8 @@ function buildTestApp() {
   const idGenerator = { generate: () => crypto.randomUUID() }
   const clock = { now: () => new Date() }
 
-  const buyTicket = new BuyTicketUseCase(eventRepository, userRepository, ticketRepository, idGenerator, clock)
+  const unitOfWork = new InMemoryUnitOfWork(eventRepository, userRepository, ticketRepository)
+  const buyTicket = new BuyTicketUseCase(unitOfWork, idGenerator, clock)
   const refundIssuer = new RefundIssuer(ticketRepository, eventRepository, refundRepository, idGenerator, clock)
   const outboxDispatcher = new OutboxDispatcher(outboxRepository, refundIssuer)
   const cancelTicket = new CancelTicketUseCase(ticketRepository, outboxRepository, idGenerator, clock, outboxDispatcher)
@@ -121,7 +123,8 @@ describe('POST /tickets', () => {
     const idGenerator = { generate: () => crypto.randomUUID() }
     const clock = { now: () => new Date() }
 
-    const buyTicket = new BuyTicketUseCase(eventRepository, userRepository, ticketRepository, idGenerator, clock)
+    const unitOfWork = new InMemoryUnitOfWork(eventRepository, userRepository, ticketRepository)
+    const buyTicket = new BuyTicketUseCase(unitOfWork, idGenerator, clock)
     const refundIssuer = new RefundIssuer(ticketRepository, eventRepository, refundRepository, idGenerator, clock)
     const outboxDispatcher = new OutboxDispatcher(outboxRepository, refundIssuer)
     const cancelTicket = new CancelTicketUseCase(ticketRepository, outboxRepository, idGenerator, clock, outboxDispatcher)

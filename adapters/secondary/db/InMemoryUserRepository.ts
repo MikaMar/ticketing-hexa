@@ -11,4 +11,8 @@ export class InMemoryUserRepository implements UserRepository {
   findById(id: string): ResultAsync<User | null, RepositoryError> {
     return okAsync(this.store.get(id) ?? null)
   }
+
+  /** Transactional support (see InMemoryUnitOfWork). */
+  snapshot(): Map<string, User> { return new Map(this.store) }
+  restore(snapshot: Map<string, User>): void { this.store = snapshot }
 }
