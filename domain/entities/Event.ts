@@ -35,4 +35,18 @@ export class Event {
     if (!this.hasAvailableSeats()) throw new EventFullError(this.id)
     this._availableSeats--
   }
+
+  toJson() {
+    return {
+      id: this.id,
+      name: this.name,
+      organizationId: this.organizationId,
+      capacity: this.capacity,
+      date: this.date,
+      priceInCents: this.priceInCents,
+      refundEnabled: this.refundEnabled,
+      refundPercentage: this.refundPercentage,
+      availableSeats: this.availableSeats
+    }
+  }
 }
