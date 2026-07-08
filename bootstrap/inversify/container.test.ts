@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { buildInversifyContainer } from '../container'
-import { TYPES } from '../types'
-import { BuyTicketUseCase } from '../../../domain/use-cases/ticket/BuyTicketUseCase'
-import { CancelTicketUseCase } from '../../../domain/use-cases/ticket/CancelTicketUseCase'
-import type { InMemoryEventRepository } from '../../../adapters/secondary/in-memory/InMemoryEventRepository'
-import type { InMemoryUserRepository } from '../../../adapters/secondary/in-memory/InMemoryUserRepository'
-import { Event } from '../../../domain/entities/Event'
-import { User } from '../../../domain/entities/User'
-import { Email } from '../../../domain/value-objects/Email'
+import { buildInversifyContainer } from './container'
+import { TYPES } from './types'
+import { BuyTicketUseCase } from '../../domain/use-cases/ticket/BuyTicketUseCase'
+import { CancelTicketUseCase } from '../../domain/use-cases/ticket/CancelTicketUseCase'
+import type { InMemoryEventRepository } from '../../adapters/secondary/in-memory/InMemoryEventRepository'
+import type { InMemoryUserRepository } from '../../adapters/secondary/in-memory/InMemoryUserRepository'
+import { Event } from '../../domain/entities/Event'
+import { User } from '../../domain/entities/User'
+import { Email } from '../../domain/value-objects/Email'
 
 describe('Inversify container (exploratory alternative to bootstrap/ticket.ts)', () => {
   it('resolves a fully-wired BuyTicketUseCase that behaves identically to the manual composition root', async () => {
