@@ -1,5 +1,5 @@
-import { InMemoryEventRepository } from '../adapters/secondary/db/InMemoryEventRepository'
-import { InMemoryOrganizationRepository } from '../adapters/secondary/db/InMemoryOrganizationRepository'
+import { InMemoryEventRepository } from '../adapters/secondary/in-memory/InMemoryEventRepository'
+import { InMemoryOrganizationRepository } from '../adapters/secondary/in-memory/InMemoryOrganizationRepository'
 
 export const idGenerator = { generate: () => crypto.randomUUID() }
 export const clock = { now: () => new Date() }

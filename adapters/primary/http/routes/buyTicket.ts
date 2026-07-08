@@ -1,5 +1,3 @@
-import { Hono } from 'hono'
-import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import type { BuyTicketUseCase } from '../../../../domain/use-cases/ticket/BuyTicketUseCase'
 import { EventNotFoundError } from '../../../../domain/errors/EventNotFoundError'
@@ -12,27 +10,26 @@ const BuyTicketSchema = z.object({
   eventId: z.string().min(1),
 })
 
-export function makeBuyTicketRoute(buyTicket: BuyTicketUseCase) {
-  const route = new Hono()
+export function buyTicketRoute(buyTicket: BuyTicketUseCase) {
+  return async function POST(request: Request): Promise<Response> {
+    const parseResult = BuyTicketSchema.safeParse(await request.json())
+    if (!parseResult.success) {
+      return Response.json({ error: parseResult.error.issues }, { status: 400 })
+    }
 
-  route.post('/', zValidator('json', BuyTicketSchema), async (c) => {
-    const { userId, eventId } = c.req.valid('json')
-
-    const result = await buyTicket.execute({ userId, eventId })
+    const result = await buyTicket.execute(parseResult.data)
 
     if (result.isErr()) {
       const error = result.error
       if (error instanceof EventNotFoundError || error instanceof UserNotFoundError) {
-        return c.json({ error: error.message }, 404)
+        return Response.json({ error: error.message }, { status: 404 })
       }
       if (error instanceof EventFullError || error instanceof TicketAlreadyPurchasedError) {
-        return c.json({ error: error.message }, 409)
+        return Response.json({ error: error.message }, { status: 409 })
       }
-      return c.json({ error: error.message }, 500)
+      return Response.json({ error: error.message }, { status: 500 })
     }
 
-    return c.json(result.value, 201)
-  })
-
-  return route
+    return Response.json(result.value, { status: 201 })
+  }
 }

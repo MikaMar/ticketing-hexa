@@ -18,6 +18,7 @@ export class Ticket {
     public readonly feesInCents: number = 0,
     public readonly rebateAmountInCents: number = 0,
     public readonly rebateBeneficiary: RebateBeneficiary | null = null,
+    cancelledAt: Date | null = null,
   ) {
     if (pricePaidInCents < 0) throw new InvalidTicketError('pricePaidInCents cannot be negative')
     if (feesInCents < 0) throw new InvalidTicketError('feesInCents cannot be negative')
@@ -27,6 +28,7 @@ export class Ticket {
       throw new InvalidTicketError('rebateBeneficiary is required when rebateAmountInCents is set')
     }
     this._status = status
+    this._cancelledAt = cancelledAt
   }
 
   get status(): TicketStatus {
