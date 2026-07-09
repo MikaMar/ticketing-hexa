@@ -25,7 +25,7 @@ export function cancelTicketRoute(cancelTicket: CancelTicketUseCase, refundRepos
 
     return Response.json(
       {
-        ...ticket.toJSON(),
+        ...ticket,
         refundedAmountInCents: refund?.amountInCents ?? null,
         rebateReclaimedAmountInCents: refund?.rebateReclaimedAmountInCents ?? null,
       },

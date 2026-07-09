@@ -2,13 +2,13 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { cancelTicketRoute } from './route'
 import { CancelTicketUseCase } from '../../../../../domain/use-cases/ticket/CancelTicketUseCase'
 import { RefundIssuer } from '../../../../../domain/use-cases/ticket/RefundIssuer'
-import { OutboxDispatcher } from '../../../../../domain/use-cases/ticket/OutboxDispatcher'
 import { Event } from '../../../../../domain/entities/Event'
 import { Ticket } from '../../../../../domain/entities/Ticket'
 import { InMemoryEventRepository } from '../../../../../adapters/secondary/in-memory/InMemoryEventRepository'
 import { InMemoryTicketRepository } from '../../../../../adapters/secondary/in-memory/InMemoryTicketRepository'
 import { InMemoryRefundRepository } from '../../../../../adapters/secondary/in-memory/InMemoryRefundRepository'
-import { InMemoryOutboxRepository } from '../../../../../adapters/secondary/in-memory/InMemoryOutboxRepository'
+import { createInMemoryUnitOfWork } from '../../../../../adapters/secondary/in-memory/InMemoryUnitOfWork'
+import { InMemoryLogger } from '../../../../../adapters/secondary/in-memory/InMemoryLogger'
 
 const FIXED_DATE = new Date('2026-01-05T00:00:00Z')
 const fixedClock = { now: () => FIXED_DATE }
@@ -33,11 +33,10 @@ describe('cancelTicketRoute', () => {
     eventRepository = new InMemoryEventRepository()
     ticketRepository = new InMemoryTicketRepository()
     refundRepository = new InMemoryRefundRepository()
-    const outboxRepository = new InMemoryOutboxRepository()
 
-    const refundIssuer = new RefundIssuer(ticketRepository, eventRepository, refundRepository, makeSequentialIdGenerator('refund'), fixedClock)
-    const outboxDispatcher = new OutboxDispatcher(outboxRepository, refundIssuer)
-    const cancelTicket = new CancelTicketUseCase(ticketRepository, outboxRepository, makeSequentialIdGenerator('outbox'), fixedClock, outboxDispatcher)
+    const unitOfWork = createInMemoryUnitOfWork({ ticketRepository, eventRepository, refundRepository })
+    const refundIssuer = new RefundIssuer(unitOfWork, makeSequentialIdGenerator('refund'), fixedClock, new InMemoryLogger())
+    const cancelTicket = new CancelTicketUseCase(ticketRepository, fixedClock, refundIssuer, new InMemoryLogger())
 
     handleCancelTicket = cancelTicketRoute(cancelTicket, refundRepository)
   })

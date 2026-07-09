@@ -11,13 +11,13 @@ export interface GetOrganizationCommand {
 
 export type GetOrganizationError = OrganizationNotFoundError | RepositoryError
 
-export class GetOrganizationUseCase implements UseCase<GetOrganizationCommand, Organization, GetOrganizationError> {
+export class GetOrganizationUseCase implements UseCase<GetOrganizationCommand, ReturnType<Organization['toJson']>, GetOrganizationError> {
   constructor(private readonly organizationRepo: OrganizationRepository) {}
 
-  async execute(command: GetOrganizationCommand): Promise<Result<Organization, GetOrganizationError>> {
+  async execute(command: GetOrganizationCommand): Promise<Result<ReturnType<Organization['toJson']>, GetOrganizationError>> {
     const result = await this.organizationRepo.findById(command.organizationId)
     if (result.isErr()) return err(result.error)
     if (!result.value) return err(new OrganizationNotFoundError(command.organizationId))
-    return ok(result.value)
+    return ok(result.value.toJson())
   }
 }

@@ -7,7 +7,8 @@ import { Email } from '../../../domain/value-objects/Email'
 import { InMemoryEventRepository } from '../../../adapters/secondary/in-memory/InMemoryEventRepository'
 import { InMemoryUserRepository } from '../../../adapters/secondary/in-memory/InMemoryUserRepository'
 import { InMemoryTicketRepository } from '../../../adapters/secondary/in-memory/InMemoryTicketRepository'
-import { InMemoryUnitOfWork } from '../../../adapters/secondary/in-memory/InMemoryUnitOfWork'
+import { createInMemoryUnitOfWork } from '../../../adapters/secondary/in-memory/InMemoryUnitOfWork'
+import { InMemoryLogger } from '../../../adapters/secondary/in-memory/InMemoryLogger'
 
 const FIXED_DATE = new Date('2026-01-05T00:00:00Z')
 const fixedClock = { now: () => FIXED_DATE }
@@ -40,8 +41,8 @@ describe('buyTicketRoute', () => {
     userRepository = new InMemoryUserRepository()
     const ticketRepository = new InMemoryTicketRepository()
 
-    const unitOfWork = new InMemoryUnitOfWork(eventRepository, userRepository, ticketRepository)
-    const buyTicket = new BuyTicketUseCase(unitOfWork, makeSequentialIdGenerator('ticket'), fixedClock)
+    const unitOfWork = createInMemoryUnitOfWork({ eventRepository, userRepository, ticketRepository })
+    const buyTicket = new BuyTicketUseCase(unitOfWork, makeSequentialIdGenerator('ticket'), fixedClock, new InMemoryLogger())
 
     handleBuyTicket = buyTicketRoute(buyTicket)
   })

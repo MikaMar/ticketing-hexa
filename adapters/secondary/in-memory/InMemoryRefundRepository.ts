@@ -2,16 +2,22 @@ import { okAsync, type ResultAsync } from 'neverthrow'
 import type { RefundRepository } from '../../../domain/ports/repositories/RefundRepository'
 import type { Refund } from '../../../domain/entities/Refund'
 import type { RepositoryError } from '../../../domain/errors/RepositoryError'
+import { cloneEntity } from './cloneEntity'
 
 export class InMemoryRefundRepository implements RefundRepository {
-  private store: Refund[] = []
+  private store = new Map<string, Refund>()
 
   save(refund: Refund): ResultAsync<void, RepositoryError> {
-    this.store.push(refund)
+    this.store.set(refund.id, cloneEntity(refund))
     return okAsync(undefined)
   }
 
   findByTicketId(ticketId: string): ResultAsync<Refund | null, RepositoryError> {
-    return okAsync(this.store.find(r => r.ticketId === ticketId) ?? null)
+    const refund = [...this.store.values()].find(r => r.ticketId === ticketId)
+    return okAsync(refund ? cloneEntity(refund) : null)
   }
+
+  /** Transactional support (see InMemoryUnitOfWork). */
+  snapshot(): Map<string, Refund> { return new Map(this.store) }
+  restore(snapshot: Map<string, Refund>): void { this.store = snapshot }
 }

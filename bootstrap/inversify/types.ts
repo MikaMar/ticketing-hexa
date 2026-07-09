@@ -1,14 +1,14 @@
 export const TYPES = {
   IdGenerator: Symbol.for('IdGenerator'),
   Clock: Symbol.for('Clock'),
+  Logger: Symbol.for('Logger'),
   EventRepository: Symbol.for('EventRepository'),
   UserRepository: Symbol.for('UserRepository'),
   TicketRepository: Symbol.for('TicketRepository'),
   RefundRepository: Symbol.for('RefundRepository'),
-  OutboxRepository: Symbol.for('OutboxRepository'),
-  UnitOfWork: Symbol.for('UnitOfWork'),
+  BuyTicketUnitOfWork: Symbol.for('BuyTicketUnitOfWork'),
+  RefundUnitOfWork: Symbol.for('RefundUnitOfWork'),
   RefundIssuer: Symbol.for('RefundIssuer'),
-  OutboxDispatcher: Symbol.for('OutboxDispatcher'),
   BuyTicketUseCase: Symbol.for('BuyTicketUseCase'),
   CancelTicketUseCase: Symbol.for('CancelTicketUseCase'),
 } as const

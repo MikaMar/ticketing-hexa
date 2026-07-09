@@ -11,18 +11,18 @@ export interface CreateOrganizationCommand {
 
 export type CreateOrganizationError = RepositoryError
 
-export class CreateOrganizationUseCase implements UseCase<CreateOrganizationCommand, Organization, CreateOrganizationError> {
+export class CreateOrganizationUseCase implements UseCase<CreateOrganizationCommand, ReturnType<Organization['toJson']>, CreateOrganizationError> {
   constructor(
     private readonly organizationRepo: OrganizationRepository,
     private readonly idGenerator: IdGenerator,
   ) {}
 
-  async execute(command: CreateOrganizationCommand): Promise<Result<Organization, CreateOrganizationError>> {
+  async execute(command: CreateOrganizationCommand): Promise<Result<ReturnType<Organization['toJson']>, CreateOrganizationError>> {
     const organization = new Organization(this.idGenerator.generate(), command.name)
 
     const saveResult = await this.organizationRepo.save(organization)
     if (saveResult.isErr()) return err(saveResult.error)
 
-    return ok(organization)
+    return ok(organization.toJson())
   }
 }

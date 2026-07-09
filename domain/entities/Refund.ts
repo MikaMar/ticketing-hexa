@@ -14,4 +14,15 @@ export class Refund {
     if (amountInCents < 0) throw new InvalidRefundError('amountInCents cannot be negative')
     if (rebateReclaimedAmountInCents < 0) throw new InvalidRefundError('rebateReclaimedAmountInCents cannot be negative')
   }
+
+  toJson() {
+    return {
+      id: this.id,
+      ticketId: this.ticketId,
+      reason: this.reason,
+      amountInCents: this.amountInCents,
+      rebateReclaimedAmountInCents: this.rebateReclaimedAmountInCents,
+      createdAt: this.createdAt,
+    }
+  }
 }

@@ -1,8 +1,6 @@
-import { pgTable, text, integer, boolean, timestamp, jsonb } from 'drizzle-orm/pg-core'
+import { pgTable, text, integer, boolean, timestamp } from 'drizzle-orm/pg-core'
 import type { TicketStatus, RebateBeneficiary } from '../../../domain/entities/Ticket'
 import type { RefundReason } from '../../../domain/entities/Refund'
-import type { OutboxEventType } from '../../../domain/events/OutboxMessage'
-import type { TicketCancelledPayload } from '../../../domain/events/TicketCancelled'
 
 export const events = pgTable('events', {
   id: text('id').primaryKey(),
@@ -47,12 +45,4 @@ export const refunds = pgTable('refunds', {
   amountInCents: integer('amount_in_cents').notNull(),
   rebateReclaimedAmountInCents: integer('rebate_reclaimed_amount_in_cents').notNull(),
   createdAt: timestamp('created_at', { mode: 'date' }).notNull(),
-})
-
-export const outboxMessages = pgTable('outbox_messages', {
-  id: text('id').primaryKey(),
-  eventType: text('event_type').notNull().$type<OutboxEventType>(),
-  payload: jsonb('payload').notNull().$type<TicketCancelledPayload>(),
-  createdAt: timestamp('created_at', { mode: 'date' }).notNull(),
-  processedAt: timestamp('processed_at', { mode: 'date' }),
 })

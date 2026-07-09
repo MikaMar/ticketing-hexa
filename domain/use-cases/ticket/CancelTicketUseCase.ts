@@ -1,11 +1,10 @@
 import { ok, err, type Result } from 'neverthrow'
 import type { TicketRepository } from '../../ports/repositories/TicketRepository'
-import type { OutboxRepository } from '../../ports/repositories/OutboxRepository'
-import type { IdGenerator } from '../../ports/IdGenerator'
 import type { Clock } from '../../ports/Clock'
-import type { OutboxDispatcher } from './OutboxDispatcher'
+import type { RefundIssuer } from './RefundIssuer'
+import type { Logger } from '../../ports/Logger'
 import type { UseCase } from '../UseCase'
-import type { RepositoryError } from '../../errors/RepositoryError'
+import { RepositoryError } from '../../errors/RepositoryError'
 import { Ticket } from '../../entities/Ticket'
 import { TicketNotFoundError } from '../../errors/TicketNotFoundError'
 import { TicketAlreadyCancelledError } from '../../errors/TicketAlreadyCancelledError'
@@ -16,16 +15,29 @@ export interface CancelTicketCommand {
 
 export type CancelTicketError = TicketNotFoundError | TicketAlreadyCancelledError | RepositoryError
 
-export class CancelTicketUseCase implements UseCase<CancelTicketCommand, Ticket, CancelTicketError> {
+export class CancelTicketUseCase implements UseCase<CancelTicketCommand, ReturnType<Ticket['toJSON']>, CancelTicketError> {
   constructor(
     private readonly ticketRepo: TicketRepository,
-    private readonly outboxRepo: OutboxRepository,
-    private readonly idGenerator: IdGenerator,
     private readonly clock: Clock,
-    private readonly outboxDispatcher: OutboxDispatcher,
+    private readonly refundIssuer: RefundIssuer,
+    private readonly logger: Logger,
   ) {}
 
-  async execute(command: CancelTicketCommand): Promise<Result<Ticket, CancelTicketError>> {
+  async execute(command: CancelTicketCommand): Promise<Result<ReturnType<Ticket['toJSON']>, CancelTicketError>> {
+    const result = await this.cancelTicket(command)
+
+    if (result.isOk()) {
+      this.logger.info('ticket.cancelled', { ticketId: command.ticketId })
+    } else if (result.error instanceof RepositoryError) {
+      this.logger.error('ticket.cancel_failed', { ticketId: command.ticketId, reason: result.error.message })
+    } else {
+      this.logger.warn('ticket.cancel_rejected', { ticketId: command.ticketId, reason: result.error.name })
+    }
+
+    return result
+  }
+
+  private async cancelTicket(command: CancelTicketCommand): Promise<Result<ReturnType<Ticket['toJSON']>, CancelTicketError>> {
     const ticketResult = await this.ticketRepo.findById(command.ticketId)
     if (ticketResult.isErr()) return err(ticketResult.error)
 
@@ -39,19 +51,9 @@ export class CancelTicketUseCase implements UseCase<CancelTicketCommand, Ticket,
     const saveTicketResult = await this.ticketRepo.save(ticket)
     if (saveTicketResult.isErr()) return err(saveTicketResult.error)
 
-    const saveOutboxResult = await this.outboxRepo.save({
-      id: this.idGenerator.generate(),
-      eventType: 'TicketCancelled',
-      payload: { ticketId: ticket.id, occurredAt: now },
-      createdAt: now,
-      processedAt: null,
-    })
-    if (saveOutboxResult.isErr()) return err(saveOutboxResult.error)
+    // best-effort: a failed refund does not undo the cancellation
+    await this.refundIssuer.execute({ ticketId: ticket.id, reason: 'cancellation' })
 
-    // best-effort inline dispatch; OutboxDispatcher never rejects, a failed
-    // refund just leaves its message unprocessed for retry
-    await this.outboxDispatcher.processPending()
-
-    return ok(ticket)
+    return ok(ticket.toJSON())
   }
 }

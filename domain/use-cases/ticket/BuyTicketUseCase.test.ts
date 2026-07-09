@@ -12,7 +12,8 @@ import { TicketAlreadyPurchasedError } from '../../errors/TicketAlreadyPurchased
 import { InMemoryEventRepository } from '../../../adapters/secondary/in-memory/InMemoryEventRepository'
 import { InMemoryUserRepository } from '../../../adapters/secondary/in-memory/InMemoryUserRepository'
 import { InMemoryTicketRepository } from '../../../adapters/secondary/in-memory/InMemoryTicketRepository'
-import { InMemoryUnitOfWork } from '../../../adapters/secondary/in-memory/InMemoryUnitOfWork'
+import { createInMemoryUnitOfWork } from '../../../adapters/secondary/in-memory/InMemoryUnitOfWork'
+import { InMemoryLogger } from '../../../adapters/secondary/in-memory/InMemoryLogger'
 
 // ── fixtures ─────────────────────────────────────────────────────────────────
 
@@ -40,15 +41,14 @@ describe('BuyTicketUseCase', () => {
   let eventRepository: InMemoryEventRepository
   let userRepository: InMemoryUserRepository
   let ticketRepository: InMemoryTicketRepository
-  let unitOfWork: InMemoryUnitOfWork
   let buyTicketUseCase: BuyTicketUseCase
 
   beforeEach(() => {
     eventRepository = new InMemoryEventRepository()
     userRepository = new InMemoryUserRepository()
     ticketRepository = new InMemoryTicketRepository()
-    unitOfWork = new InMemoryUnitOfWork(eventRepository, userRepository, ticketRepository)
-    buyTicketUseCase = new BuyTicketUseCase(unitOfWork, makeSequentialIdGenerator(), fixedClock)
+    const unitOfWork = createInMemoryUnitOfWork({ eventRepository, userRepository, ticketRepository })
+    buyTicketUseCase = new BuyTicketUseCase(unitOfWork, makeSequentialIdGenerator(), fixedClock, new InMemoryLogger())
   })
 
   it('creates a ticket when event and user exist', async () => {
@@ -173,9 +173,10 @@ describe('BuyTicketUseCase', () => {
       failingEventRepository.seed(makeEvent(10))
       userRepository.seed(makeUser())
       const useCase = new BuyTicketUseCase(
-        new InMemoryUnitOfWork(failingEventRepository, userRepository, ticketRepository),
+        createInMemoryUnitOfWork({ eventRepository: failingEventRepository, userRepository, ticketRepository }),
         makeSequentialIdGenerator(),
         fixedClock,
+        new InMemoryLogger(),
       )
 
       const result = await useCase.execute({ userId: 'user-1', eventId: 'event-1' })

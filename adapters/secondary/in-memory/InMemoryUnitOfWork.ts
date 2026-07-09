@@ -1,63 +1,61 @@
 import { err, type Result } from 'neverthrow'
-import type { TransactionContext, UnitOfWork } from '../../../domain/ports/UnitOfWork'
+import type { UnitOfWork } from '../../../domain/ports/UnitOfWork'
 import { RepositoryError } from '../../../domain/errors/RepositoryError'
-import type { InMemoryEventRepository } from './InMemoryEventRepository'
-import type { InMemoryUserRepository } from './InMemoryUserRepository'
-import type { InMemoryTicketRepository } from './InMemoryTicketRepository'
+
+/** Transactional support implemented by every In-Memory repository. */
+export interface Snapshottable {
+  snapshot(): unknown
+  restore(snapshot: never): void
+}
 
 /**
  * In-memory implementation of the UnitOfWork port.
  *
- * - Isolation: transactions are serialized through an async queue — the
- *   in-memory equivalent of `SELECT ... FOR UPDATE` / SERIALIZABLE. No two
- *   transactions can interleave between a read and a subsequent write.
- * - Atomicity: each store is snapshotted when the transaction starts and
- *   restored if the work resolves with `err` or throws, so partial writes
- *   are never observable outside a failed transaction.
+ * - Isolation: transactions are serialized through an async queue scoped to
+ *   this instance — the in-memory equivalent of `SELECT ... FOR UPDATE` /
+ *   SERIALIZABLE. No two transactions run through the same UnitOfWork can
+ *   interleave between a read and a subsequent write.
+ * - Atomicity: each repository passed in is snapshotted when the
+ *   transaction starts and restored if the work resolves with `err` or
+ *   throws, so partial writes are never observable outside a failed
+ *   transaction.
+ *
+ * Only the repositories a feature actually needs are passed in `repos` —
+ * this instance never touches repositories outside that set.
  */
-export class InMemoryUnitOfWork implements UnitOfWork {
-  private queue: Promise<unknown> = Promise.resolve()
+export function createInMemoryUnitOfWork<TContext extends Record<string, Snapshottable>>(
+  repos: TContext,
+): UnitOfWork<TContext> {
+  let queue: Promise<unknown> = Promise.resolve()
 
-  constructor(
-    private readonly eventRepository: InMemoryEventRepository,
-    private readonly userRepository: InMemoryUserRepository,
-    private readonly ticketRepository: InMemoryTicketRepository,
-  ) {}
+  return {
+    run<T, E>(work: (tx: TContext) => Promise<Result<T, E>>): Promise<Result<T, E | RepositoryError>> {
+      const execution = queue.then(() => runExclusive(repos, work))
+      // Keep the queue alive whatever the outcome of this transaction.
+      queue = execution.then(() => undefined, () => undefined)
+      return execution
+    },
+  }
+}
 
-  run<T, E>(
-    work: (tx: TransactionContext) => Promise<Result<T, E>>,
-  ): Promise<Result<T, E | RepositoryError>> {
-    const execution = this.queue.then(() => this.runExclusive(work))
-    // Keep the queue alive whatever the outcome of this transaction.
-    this.queue = execution.then(() => undefined, () => undefined)
-    return execution
+async function runExclusive<TContext extends Record<string, Snapshottable>, T, E>(
+  repos: TContext,
+  work: (tx: TContext) => Promise<Result<T, E>>,
+): Promise<Result<T, E | RepositoryError>> {
+  const snapshots = new Map<string, unknown>()
+  for (const [key, repo] of Object.entries(repos)) snapshots.set(key, repo.snapshot())
+
+  const rollback = (): void => {
+    for (const [key, repo] of Object.entries(repos)) repo.restore(snapshots.get(key) as never)
   }
 
-  private async runExclusive<T, E>(
-    work: (tx: TransactionContext) => Promise<Result<T, E>>,
-  ): Promise<Result<T, E | RepositoryError>> {
-    const events = this.eventRepository.snapshot()
-    const users = this.userRepository.snapshot()
-    const tickets = this.ticketRepository.snapshot()
-
-    const rollback = (): void => {
-      this.eventRepository.restore(events)
-      this.userRepository.restore(users)
-      this.ticketRepository.restore(tickets)
-    }
-
-    try {
-      const result = await work({
-        eventRepository: this.eventRepository,
-        userRepository: this.userRepository,
-        ticketRepository: this.ticketRepository,
-      })
-      if (result.isErr()) rollback()
-      return result
-    } catch (cause) {
-      rollback()
-      const message = cause instanceof Error ? cause.message : String(cause)
-      return err(new RepositoryError(`Transaction aborted: ${message}`))
-    }
+  try {
+    const result = await work(repos)
+    if (result.isErr()) rollback()
+    return result
+  } catch (cause) {
+    rollback()
+    const message = cause instanceof Error ? cause.message : String(cause)
+    return err(new RepositoryError(`Transaction aborted: ${message}`))
   }
 }

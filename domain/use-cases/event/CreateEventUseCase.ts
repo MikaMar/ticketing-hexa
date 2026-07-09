@@ -19,14 +19,14 @@ export interface CreateEventCommand {
 
 export type CreateEventError = OrganizationNotFoundError | RepositoryError
 
-export class CreateEventUseCase implements UseCase<CreateEventCommand, Event, CreateEventError> {
+export class CreateEventUseCase implements UseCase<CreateEventCommand, ReturnType<Event['toJson']>, CreateEventError> {
   constructor(
     private readonly eventRepo: EventRepository,
     private readonly organizationRepo: OrganizationRepository,
     private readonly idGenerator: IdGenerator,
   ) {}
 
-  async execute(command: CreateEventCommand): Promise<Result<Event, CreateEventError>> {
+  async execute(command: CreateEventCommand): Promise<Result<ReturnType<Event['toJson']>, CreateEventError>> {
     const organizationResult = await this.organizationRepo.findById(command.organizationId)
     if (organizationResult.isErr()) return err(organizationResult.error)
     if (!organizationResult.value) return err(new OrganizationNotFoundError(command.organizationId))
@@ -46,6 +46,6 @@ export class CreateEventUseCase implements UseCase<CreateEventCommand, Event, Cr
     const saveResult = await this.eventRepo.save(event)
     if (saveResult.isErr()) return err(saveResult.error)
 
-    return ok(event)
+    return ok(event.toJson())
   }
 }

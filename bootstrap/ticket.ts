@@ -4,12 +4,11 @@ import type { DrizzleDb } from '../adapters/secondary/postgres/client'
 import { DrizzleEventRepository } from '../adapters/secondary/postgres/DrizzleEventRepository'
 import { DrizzleUserRepository } from '../adapters/secondary/postgres/DrizzleUserRepository'
 import { DrizzleTicketRepository } from '../adapters/secondary/postgres/DrizzleTicketRepository'
-import { DrizzleUnitOfWork } from '../adapters/secondary/postgres/DrizzleUnitOfWork'
 import { DrizzleRefundRepository } from '../adapters/secondary/postgres/DrizzleRefundRepository'
-import { DrizzleOutboxRepository } from '../adapters/secondary/postgres/DrizzleOutboxRepository'
+import { createDrizzleUnitOfWork } from '../adapters/secondary/postgres/DrizzleUnitOfWork'
+import { ConsoleLogger } from '../adapters/secondary/console/ConsoleLogger'
 import { BuyTicketUseCase } from '../domain/use-cases/ticket/BuyTicketUseCase'
 import { RefundIssuer } from '../domain/use-cases/ticket/RefundIssuer'
-import { OutboxDispatcher } from '../domain/use-cases/ticket/OutboxDispatcher'
 import { CancelTicketUseCase } from '../domain/use-cases/ticket/CancelTicketUseCase'
 
 export interface TicketModuleDeps {
@@ -19,18 +18,25 @@ export interface TicketModuleDeps {
 }
 
 export function buildTicketModule(deps: TicketModuleDeps) {
-  const eventRepository = new DrizzleEventRepository(deps.db)
-  const userRepository = new DrizzleUserRepository(deps.db)
+  const logger = new ConsoleLogger()
   const ticketRepository = new DrizzleTicketRepository(deps.db)
   const refundRepository = new DrizzleRefundRepository(deps.db)
-  const outboxRepository = new DrizzleOutboxRepository(deps.db)
 
-  const unitOfWork = new DrizzleUnitOfWork(deps.db)
-  const buyTicket = new BuyTicketUseCase(unitOfWork, deps.idGenerator, deps.clock)
+  const buyTicketUnitOfWork = createDrizzleUnitOfWork(deps.db, {
+    eventRepository: trx => new DrizzleEventRepository(trx),
+    userRepository: trx => new DrizzleUserRepository(trx),
+    ticketRepository: trx => new DrizzleTicketRepository(trx),
+  })
 
-  const refundIssuer = new RefundIssuer(ticketRepository, eventRepository, refundRepository, deps.idGenerator, deps.clock)
-  const outboxDispatcher = new OutboxDispatcher(outboxRepository, refundIssuer)
-  const cancelTicket = new CancelTicketUseCase(ticketRepository, outboxRepository, deps.idGenerator, deps.clock, outboxDispatcher)
+  const refundUnitOfWork = createDrizzleUnitOfWork(deps.db, {
+    ticketRepository: trx => new DrizzleTicketRepository(trx),
+    eventRepository: trx => new DrizzleEventRepository(trx),
+    refundRepository: trx => new DrizzleRefundRepository(trx),
+  })
 
-  return { userRepository, ticketRepository, refundRepository, outboxRepository, buyTicket, cancelTicket }
+  const buyTicket = new BuyTicketUseCase(buyTicketUnitOfWork, deps.idGenerator, deps.clock, logger)
+  const refundIssuer = new RefundIssuer(refundUnitOfWork, deps.idGenerator, deps.clock, logger)
+  const cancelTicket = new CancelTicketUseCase(ticketRepository, deps.clock, refundIssuer, logger)
+
+  return { ticketRepository, refundRepository, buyTicket, cancelTicket }
 }
