@@ -1,4 +1,5 @@
-import { Event } from '../../../../domain/entities/Event'
+import { Event } from '../../../../domain/entities/event'
+import { Money } from '../../../../domain/value-objects/money'
 import { events } from '../schema'
 
 type EventRow = typeof events.$inferSelect
@@ -11,7 +12,7 @@ export function toDomain(row: EventRow): Event {
     row.capacity,
     row.availableSeats,
     row.date,
-    row.priceInCents,
+    Money.create(row.priceInCents),
     row.refundEnabled,
     row.refundPercentage,
   )
@@ -25,7 +26,7 @@ export function toRow(event: Event) {
     capacity: event.capacity,
     availableSeats: event.availableSeats,
     date: event.date,
-    priceInCents: event.priceInCents,
+    priceInCents: event.price.amountInCents,
     refundEnabled: event.refundEnabled,
     refundPercentage: event.refundPercentage,
   }

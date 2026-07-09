@@ -1,4 +1,4 @@
-import { Ticket } from '../../../../domain/entities/Ticket'
+import { Ticket } from '../../../../domain/entities/ticket'
 import { tickets } from '../schema'
 
 type TicketRow = typeof tickets.$inferSelect

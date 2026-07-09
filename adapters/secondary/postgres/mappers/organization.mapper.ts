@@ -1,4 +1,4 @@
-import { Organization } from '../../../../domain/entities/Organization'
+import { Organization } from '../../../../domain/entities/organization'
 import { organizations } from '../schema'
 
 type OrganizationRow = typeof organizations.$inferSelect

@@ -1,6 +1,6 @@
 import { createDrizzleClient } from '../adapters/secondary/postgres/client'
-import { DrizzleEventRepository } from '../adapters/secondary/postgres/DrizzleEventRepository'
-import { DrizzleOrganizationRepository } from '../adapters/secondary/postgres/DrizzleOrganizationRepository'
+import { DrizzleEventRepository } from '../adapters/secondary/postgres/drizzle-event-repository'
+import { DrizzleOrganizationRepository } from '../adapters/secondary/postgres/drizzle-organization-repository'
 import { config } from './config'
 
 export const idGenerator = { generate: () => crypto.randomUUID() }

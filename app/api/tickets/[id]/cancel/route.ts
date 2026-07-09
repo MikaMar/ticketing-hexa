@@ -1,7 +1,8 @@
-import type { CancelTicketUseCase } from '../../../../../domain/use-cases/ticket/CancelTicketUseCase'
-import type { RefundRepository } from '../../../../../domain/ports/repositories/RefundRepository'
-import { TicketNotFoundError } from '../../../../../domain/errors/TicketNotFoundError'
-import { TicketAlreadyCancelledError } from '../../../../../domain/errors/TicketAlreadyCancelledError'
+import type { CancelTicketUseCase } from '../../../../../domain/use-cases/ticket/cancel-ticket-use-case'
+import type { RefundRepository } from '../../../../../domain/ports/repositories/refund-repository'
+import { TicketDto } from '../../../../../domain/dto/ticket-dto'
+import { TicketNotFoundError } from '../../../../../domain/errors/ticket-not-found-error'
+import { TicketAlreadyCancelledError } from '../../../../../domain/errors/ticket-already-cancelled-error'
 import { cancelTicket, refundRepository } from '../../../../../bootstrap'
 
 export function cancelTicketRoute(cancelTicket: CancelTicketUseCase, refundRepository: RefundRepository) {
@@ -24,11 +25,10 @@ export function cancelTicketRoute(cancelTicket: CancelTicketUseCase, refundRepos
     const refund = refundResult.isOk() ? refundResult.value : null
 
     return Response.json(
-      {
-        ...ticket,
+      TicketDto.fromDomain(ticket, {
         refundedAmountInCents: refund?.amountInCents ?? null,
         rebateReclaimedAmountInCents: refund?.rebateReclaimedAmountInCents ?? null,
-      },
+      }),
       { status: 200 },
     )
   }

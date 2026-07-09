@@ -1,6 +1,6 @@
 import { pgTable, text, integer, boolean, timestamp } from 'drizzle-orm/pg-core'
-import type { TicketStatus, RebateBeneficiary } from '../../../domain/entities/Ticket'
-import type { RefundReason } from '../../../domain/entities/Refund'
+import type { TicketStatus, RebateBeneficiary } from '../../../domain/entities/ticket'
+import type { RefundReason } from '../../../domain/entities/refund'
 
 export const events = pgTable('events', {
   id: text('id').primaryKey(),

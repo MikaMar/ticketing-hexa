@@ -1,14 +1,15 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { buyTicketRoute } from './route'
-import { BuyTicketUseCase } from '../../../domain/use-cases/ticket/BuyTicketUseCase'
-import { Event } from '../../../domain/entities/Event'
-import { User } from '../../../domain/entities/User'
-import { Email } from '../../../domain/value-objects/Email'
-import { InMemoryEventRepository } from '../../../adapters/secondary/in-memory/InMemoryEventRepository'
-import { InMemoryUserRepository } from '../../../adapters/secondary/in-memory/InMemoryUserRepository'
-import { InMemoryTicketRepository } from '../../../adapters/secondary/in-memory/InMemoryTicketRepository'
-import { createInMemoryUnitOfWork } from '../../../adapters/secondary/in-memory/InMemoryUnitOfWork'
-import { InMemoryLogger } from '../../../adapters/secondary/in-memory/InMemoryLogger'
+import { BuyTicketUseCase } from '../../../domain/use-cases/ticket/buy-ticket-use-case'
+import { Event } from '../../../domain/entities/event'
+import { Money } from '../../../domain/value-objects/money'
+import { User } from '../../../domain/entities/user'
+import { Email } from '../../../domain/value-objects/email'
+import { InMemoryEventRepository } from '../../../adapters/secondary/in-memory/in-memory-event-repository'
+import { InMemoryUserRepository } from '../../../adapters/secondary/in-memory/in-memory-user-repository'
+import { InMemoryTicketRepository } from '../../../adapters/secondary/in-memory/in-memory-ticket-repository'
+import { createInMemoryUnitOfWork } from '../../../adapters/secondary/in-memory/in-memory-unit-of-work'
+import { InMemoryLogger } from '../../../adapters/secondary/in-memory/in-memory-logger'
 
 const FIXED_DATE = new Date('2026-01-05T00:00:00Z')
 const fixedClock = { now: () => FIXED_DATE }
@@ -20,7 +21,7 @@ function makeSequentialIdGenerator(prefix: string) {
 
 function makeEvent(overrides: Partial<{ availableSeats: number; priceInCents: number; refundEnabled: boolean; refundPercentage: number }> = {}) {
   const { availableSeats = 50, priceInCents = 2000, refundEnabled = true, refundPercentage = 80 } = overrides
-  return new Event('event-1', 'Concert', 'org-1', 100, availableSeats, new Date('2026-12-01'), priceInCents, refundEnabled, refundPercentage)
+  return new Event('event-1', 'Concert', 'org-1', 100, availableSeats, new Date('2026-12-01'), Money.create(priceInCents), refundEnabled, refundPercentage)
 }
 
 function makeUser(id = 'user-1', email = 'alice@example.com', name = 'Alice') {

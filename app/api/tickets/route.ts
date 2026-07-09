@@ -1,9 +1,10 @@
 import { z } from 'zod'
-import type { BuyTicketUseCase } from '../../../domain/use-cases/ticket/BuyTicketUseCase'
-import { EventNotFoundError } from '../../../domain/errors/EventNotFoundError'
-import { UserNotFoundError } from '../../../domain/errors/UserNotFoundError'
-import { EventFullError } from '../../../domain/errors/EventFullError'
-import { TicketAlreadyPurchasedError } from '../../../domain/errors/TicketAlreadyPurchasedError'
+import type { BuyTicketUseCase } from '../../../domain/use-cases/ticket/buy-ticket-use-case'
+import { TicketDto } from '../../../domain/dto/ticket-dto'
+import { EventNotFoundError } from '../../../domain/errors/event-not-found-error'
+import { UserNotFoundError } from '../../../domain/errors/user-not-found-error'
+import { EventFullError } from '../../../domain/errors/event-full-error'
+import { TicketAlreadyPurchasedError } from '../../../domain/errors/ticket-already-purchased-error'
 import { buyTicket } from '../../../bootstrap'
 
 const BuyTicketSchema = z.object({
@@ -31,7 +32,7 @@ export function buyTicketRoute(buyTicket: BuyTicketUseCase) {
       return Response.json({ error: error.message }, { status: 500 })
     }
 
-    return Response.json(result.value, { status: 201 })
+    return Response.json(TicketDto.fromDomain(result.value), { status: 201 })
   }
 }
 

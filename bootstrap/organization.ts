@@ -1,7 +1,7 @@
-import type { IdGenerator } from '../domain/ports/IdGenerator'
-import type { OrganizationRepository } from '../domain/ports/repositories/OrganizationRepository'
-import { CreateOrganizationUseCase } from '../domain/use-cases/organization/CreateOrganizationUseCase'
-import { GetOrganizationUseCase } from '../domain/use-cases/organization/GetOrganizationUseCase'
+import type { IdGenerator } from '../domain/ports/id-generator'
+import type { OrganizationRepository } from '../domain/ports/repositories/organization-repository'
+import { CreateOrganizationUseCase } from '../domain/use-cases/organization/create-organization-use-case'
+import { GetOrganizationUseCase } from '../domain/use-cases/organization/get-organization-use-case'
 
 export interface OrganizationModuleDeps {
   idGenerator: IdGenerator

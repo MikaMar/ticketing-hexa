@@ -1,5 +1,5 @@
-import { Email } from '../../../../domain/value-objects/Email'
-import { User } from '../../../../domain/entities/User'
+import { Email } from '../../../../domain/value-objects/email'
+import { User } from '../../../../domain/entities/user'
 import { users } from '../schema'
 
 type UserRow = typeof users.$inferSelect

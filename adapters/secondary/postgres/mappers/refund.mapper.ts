@@ -1,4 +1,4 @@
-import { Refund } from '../../../../domain/entities/Refund'
+import { Refund } from '../../../../domain/entities/refund'
 import { refunds } from '../schema'
 
 type RefundRow = typeof refunds.$inferSelect

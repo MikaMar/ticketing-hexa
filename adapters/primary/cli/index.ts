@@ -1,7 +1,7 @@
 import { Command } from 'commander'
 import { buyTicket, cancelTicket } from '../../../bootstrap/index'
-import { makeBuyTicketCommand } from './commands/buyTicket'
-import { makeCancelTicketCommand } from './commands/cancelTicket'
+import { makeBuyTicketCommand } from './commands/buy-ticket'
+import { makeCancelTicketCommand } from './commands/cancel-ticket'
 
 const program = new Command()
   .name('ticketing')
