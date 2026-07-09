@@ -21,4 +21,8 @@ export class Money {
   equals(other: Money): boolean {
     return this.amountInCentsValue === other.amountInCentsValue
   }
+
+  add(other: Money): Money {
+    return Money.create(this.amountInCentsValue + other.amountInCentsValue)
+  }
 }
