@@ -1,15 +1,15 @@
-import type { Logger } from '../../../domain/ports/logger'
+import type { Logger } from '../../../domain/ports/logger';
 
 export class ConsoleLogger implements Logger {
   info(message: string, context?: Record<string, unknown>) {
-    console.info(JSON.stringify({ level: 'info', message, ...context }))
+    console.info(JSON.stringify({ level: 'info', message, ...context }));
   }
 
   warn(message: string, context?: Record<string, unknown>) {
-    console.warn(JSON.stringify({ level: 'warn', message, ...context }))
+    console.warn(JSON.stringify({ level: 'warn', message, ...context }));
   }
 
   error(message: string, context?: Record<string, unknown>) {
-    console.error(JSON.stringify({ level: 'error', message, ...context }))
+    console.error(JSON.stringify({ level: 'error', message, ...context }));
   }
 }

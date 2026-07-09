@@ -6,5 +6,5 @@
  * affecting persisted state until it is saved back.
  */
 export function cloneEntity<T extends object>(entity: T): T {
-  return Object.assign(Object.create(Object.getPrototypeOf(entity)) as T, entity)
+  return Object.assign(Object.create(Object.getPrototypeOf(entity)) as T, entity);
 }

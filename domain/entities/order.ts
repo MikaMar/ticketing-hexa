@@ -1,4 +1,4 @@
-import { Money } from '../value-objects/money'
+import { Money } from '../value-objects/money';
 
 export class Order {
   constructor(
@@ -10,10 +10,10 @@ export class Order {
   ) {}
 
   get amount(): Money {
-    return this._amount
+    return this._amount;
   }
 
   bumpAmount(fee: Money): void {
-    this._amount = this._amount.add(fee)
+    this._amount = this._amount.add(fee);
   }
 }

@@ -8,6 +8,6 @@ export class Organization {
     return {
       id: this.id,
       name: this.name,
-    }
+    };
   }
 }

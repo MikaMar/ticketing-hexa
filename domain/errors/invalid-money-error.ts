@@ -1,7 +1,7 @@
-import { DomainError } from './domain-error'
+import { DomainError } from './domain-error';
 
 export class InvalidMoneyError extends DomainError {
   constructor(amountInCents: number) {
-    super(`Invalid amount in cents: "${amountInCents}"`)
+    super(`Invalid amount in cents: "${amountInCents}"`);
   }
 }

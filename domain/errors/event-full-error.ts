@@ -1,7 +1,7 @@
-import { DomainError } from './domain-error'
+import { DomainError } from './domain-error';
 
 export class EventFullError extends DomainError {
   constructor(eventId: string) {
-    super(`Event is full: ${eventId}`)
+    super(`Event is full: ${eventId}`);
   }
 }

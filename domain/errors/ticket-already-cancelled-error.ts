@@ -1,7 +1,7 @@
-import { DomainError } from './domain-error'
+import { DomainError } from './domain-error';
 
 export class TicketAlreadyCancelledError extends DomainError {
   constructor(ticketId: string) {
-    super(`Ticket already cancelled: ${ticketId}`)
+    super(`Ticket already cancelled: ${ticketId}`);
   }
 }

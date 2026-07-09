@@ -1,7 +1,7 @@
-import { Refund } from '../../../../domain/entities/refund'
-import { refunds } from '../schema'
+import { Refund } from '../../../../domain/entities/refund';
+import { refunds } from '../schema';
 
-type RefundRow = typeof refunds.$inferSelect
+type RefundRow = typeof refunds.$inferSelect;
 
 export function toDomain(row: RefundRow): Refund {
   return new Refund(
@@ -11,7 +11,7 @@ export function toDomain(row: RefundRow): Refund {
     row.amountInCents,
     row.rebateReclaimedAmountInCents,
     row.createdAt,
-  )
+  );
 }
 
 export function toRow(refund: Refund) {
@@ -22,5 +22,5 @@ export function toRow(refund: Refund) {
     amountInCents: refund.amountInCents,
     rebateReclaimedAmountInCents: refund.rebateReclaimedAmountInCents,
     createdAt: refund.createdAt,
-  }
+  };
 }

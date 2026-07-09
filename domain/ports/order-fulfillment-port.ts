@@ -1,3 +1,3 @@
 export interface OrderFulfillmentPort {
-  runAfterFulfill(orderId: number): Promise<void>
+  runAfterFulfill(orderId: number): Promise<void>;
 }

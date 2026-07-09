@@ -1,4 +1,4 @@
-import { Email } from '../value-objects/email'
+import { Email } from '../value-objects/email';
 
 export class User {
   constructor(

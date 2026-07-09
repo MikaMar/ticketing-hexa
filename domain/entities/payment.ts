@@ -1,7 +1,7 @@
-import { PaymentNotScheduledError } from '../errors/payment-not-scheduled-error'
+import { PaymentNotScheduledError } from '../errors/payment-not-scheduled-error';
 
-export type PaymentStatus = 'scheduled' | 'completed' | 'cancelled'
-export type PaymentOrigin = 'purchase' | 'ticket_upgrade'
+export type PaymentStatus = 'scheduled' | 'completed' | 'cancelled';
+export type PaymentOrigin = 'purchase' | 'ticket_upgrade';
 
 export class Payment {
   constructor(
@@ -13,20 +13,22 @@ export class Payment {
   ) {}
 
   get status(): PaymentStatus {
-    return this._status
+    return this._status;
   }
 
   get stripeId(): string | null {
-    return this._stripeId
+    return this._stripeId;
   }
 
   isScheduled(): boolean {
-    return this._status === 'scheduled'
+    return this._status === 'scheduled';
   }
 
   settle(chargeId: string | null): void {
-    if (!this.isScheduled()) throw new PaymentNotScheduledError(this.id, this._status)
-    this._status = 'completed'
-    this._stripeId = chargeId
+    if (!this.isScheduled()) {
+      throw new PaymentNotScheduledError(this.id, this._status);
+    }
+    this._status = 'completed';
+    this._stripeId = chargeId;
   }
 }

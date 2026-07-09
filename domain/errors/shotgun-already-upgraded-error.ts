@@ -1,7 +1,7 @@
-import { DomainError } from './domain-error'
+import { DomainError } from './domain-error';
 
 export class ShotgunAlreadyUpgradedError extends DomainError {
   constructor(shotgunId: number) {
-    super(`Shotgun "${shotgunId}" has already been upgraded`)
+    super(`Shotgun "${shotgunId}" has already been upgraded`);
   }
 }

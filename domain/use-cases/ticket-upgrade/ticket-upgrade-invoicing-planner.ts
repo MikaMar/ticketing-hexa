@@ -1,9 +1,9 @@
-import { InvoicingItem, type ShotgunDealPricing } from '../../entities/invoicing-item'
+import { InvoicingItem, type ShotgunDealPricing } from '../../entities/invoicing-item';
 
 export interface TicketUpgradeInvoicingPlan {
-  orderId: number
-  eventId: number
-  currency: string
+  orderId: number;
+  eventId: number;
+  currency: string;
 }
 
 /**
@@ -20,14 +20,14 @@ export class TicketUpgradeInvoicingPlanner {
     now: Date,
   ): InvoicingItem[] {
     const reversals = oldItems
-      .map(item => InvoicingItem.reversalOf(item, now))
-      .filter((item): item is InvoicingItem => item !== null)
+      .map((item) => InvoicingItem.reversalOf(item, now))
+      .filter((item): item is InvoicingItem => item !== null);
 
-    const sales = newShotguns.flatMap(shotgun => {
-      const vatRate = shotgun.target === 'b2b' ? vatRates.b2bVat : vatRates.b2cVat
-      return InvoicingItem.saleFor(order, shotgun, vatRate, now)
-    })
+    const sales = newShotguns.flatMap((shotgun) => {
+      const vatRate = shotgun.target === 'b2b' ? vatRates.b2bVat : vatRates.b2cVat;
+      return InvoicingItem.saleFor(order, shotgun, vatRate, now);
+    });
 
-    return [...reversals, ...sales]
+    return [...reversals, ...sales];
   }
 }

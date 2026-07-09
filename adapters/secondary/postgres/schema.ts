@@ -1,6 +1,6 @@
-import { pgTable, text, integer, boolean, timestamp } from 'drizzle-orm/pg-core'
-import type { TicketStatus, RebateBeneficiary } from '../../../domain/entities/ticket'
-import type { RefundReason } from '../../../domain/entities/refund'
+import { pgTable, text, integer, boolean, timestamp } from 'drizzle-orm/pg-core';
+import type { TicketStatus, RebateBeneficiary } from '../../../domain/entities/ticket';
+import type { RefundReason } from '../../../domain/entities/refund';
 
 export const events = pgTable('events', {
   id: text('id').primaryKey(),
@@ -12,18 +12,18 @@ export const events = pgTable('events', {
   priceInCents: integer('price_in_cents').notNull(),
   refundEnabled: boolean('refund_enabled').notNull().default(false),
   refundPercentage: integer('refund_percentage').notNull().default(0),
-})
+});
 
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
-})
+});
 
 export const organizations = pgTable('organizations', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
-})
+});
 
 export const tickets = pgTable('tickets', {
   id: text('id').primaryKey(),
@@ -36,7 +36,7 @@ export const tickets = pgTable('tickets', {
   rebateAmountInCents: integer('rebate_amount_in_cents').notNull().default(0),
   rebateBeneficiary: text('rebate_beneficiary').$type<RebateBeneficiary | null>(),
   cancelledAt: timestamp('cancelled_at', { mode: 'date' }),
-})
+});
 
 export const refunds = pgTable('refunds', {
   id: text('id').primaryKey(),
@@ -45,4 +45,4 @@ export const refunds = pgTable('refunds', {
   amountInCents: integer('amount_in_cents').notNull(),
   rebateReclaimedAmountInCents: integer('rebate_reclaimed_amount_in_cents').notNull(),
   createdAt: timestamp('created_at', { mode: 'date' }).notNull(),
-})
+});

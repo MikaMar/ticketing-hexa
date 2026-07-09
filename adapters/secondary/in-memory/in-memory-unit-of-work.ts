@@ -1,11 +1,11 @@
-import { err, type Result } from 'neverthrow'
-import type { UnitOfWork } from '../../../domain/ports/unit-of-work'
-import { RepositoryError } from '../../../domain/errors/repository-error'
+import { err, type Result } from 'neverthrow';
+import type { UnitOfWork } from '../../../domain/ports/unit-of-work';
+import { RepositoryError } from '../../../domain/errors/repository-error';
 
 /** Transactional support implemented by every In-Memory repository. */
 export interface Snapshottable {
-  snapshot(): unknown
-  restore(snapshot: never): void
+  snapshot(): unknown;
+  restore(snapshot: never): void;
 }
 
 /**
@@ -26,36 +26,47 @@ export interface Snapshottable {
 export function createInMemoryUnitOfWork<TContext extends Record<string, Snapshottable>>(
   repos: TContext,
 ): UnitOfWork<TContext> {
-  let queue: Promise<unknown> = Promise.resolve()
+  let queue: Promise<unknown> = Promise.resolve();
 
   return {
-    run<T, E>(work: (tx: TContext) => Promise<Result<T, E>>): Promise<Result<T, E | RepositoryError>> {
-      const execution = queue.then(() => runExclusive(repos, work))
+    run<T, E>(
+      work: (tx: TContext) => Promise<Result<T, E>>,
+    ): Promise<Result<T, E | RepositoryError>> {
+      const execution = queue.then(() => runExclusive(repos, work));
       // Keep the queue alive whatever the outcome of this transaction.
-      queue = execution.then(() => undefined, () => undefined)
-      return execution
+      queue = execution.then(
+        () => undefined,
+        () => undefined,
+      );
+      return execution;
     },
-  }
+  };
 }
 
 async function runExclusive<TContext extends Record<string, Snapshottable>, T, E>(
   repos: TContext,
   work: (tx: TContext) => Promise<Result<T, E>>,
 ): Promise<Result<T, E | RepositoryError>> {
-  const snapshots = new Map<string, unknown>()
-  for (const [key, repo] of Object.entries(repos)) snapshots.set(key, repo.snapshot())
-
-  const rollback = (): void => {
-    for (const [key, repo] of Object.entries(repos)) repo.restore(snapshots.get(key) as never)
+  const snapshots = new Map<string, unknown>();
+  for (const [key, repo] of Object.entries(repos)) {
+    snapshots.set(key, repo.snapshot());
   }
 
+  const rollback = (): void => {
+    for (const [key, repo] of Object.entries(repos)) {
+      repo.restore(snapshots.get(key) as never);
+    }
+  };
+
   try {
-    const result = await work(repos)
-    if (result.isErr()) rollback()
-    return result
+    const result = await work(repos);
+    if (result.isErr()) {
+      rollback();
+    }
+    return result;
   } catch (cause) {
-    rollback()
-    const message = cause instanceof Error ? cause.message : String(cause)
-    return err(new RepositoryError(`Transaction aborted: ${message}`))
+    rollback();
+    const message = cause instanceof Error ? cause.message : String(cause);
+    return err(new RepositoryError(`Transaction aborted: ${message}`));
   }
 }

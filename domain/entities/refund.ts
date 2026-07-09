@@ -1,6 +1,6 @@
-import { InvalidRefundError } from '../errors/invalid-refund-error'
+import { InvalidRefundError } from '../errors/invalid-refund-error';
 
-export type RefundReason = 'cancellation'
+export type RefundReason = 'cancellation';
 
 export class Refund {
   constructor(
@@ -11,8 +11,12 @@ export class Refund {
     public readonly rebateReclaimedAmountInCents: number,
     public readonly createdAt: Date,
   ) {
-    if (amountInCents < 0) throw new InvalidRefundError('amountInCents cannot be negative')
-    if (rebateReclaimedAmountInCents < 0) throw new InvalidRefundError('rebateReclaimedAmountInCents cannot be negative')
+    if (amountInCents < 0) {
+      throw new InvalidRefundError('amountInCents cannot be negative');
+    }
+    if (rebateReclaimedAmountInCents < 0) {
+      throw new InvalidRefundError('rebateReclaimedAmountInCents cannot be negative');
+    }
   }
 
   toJson() {
@@ -23,6 +27,6 @@ export class Refund {
       amountInCents: this.amountInCents,
       rebateReclaimedAmountInCents: this.rebateReclaimedAmountInCents,
       createdAt: this.createdAt,
-    }
+    };
   }
 }

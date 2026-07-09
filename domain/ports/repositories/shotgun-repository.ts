@@ -1,10 +1,10 @@
-import type { ResultAsync } from 'neverthrow'
-import type { Shotgun } from '../../entities/shotgun'
-import type { RepositoryError } from '../../errors/repository-error'
+import type { ResultAsync } from 'neverthrow';
+import type { Shotgun } from '../../entities/shotgun';
+import type { RepositoryError } from '../../errors/repository-error';
 
 export interface ShotgunUpgradePair {
-  newShotgun: Shotgun
-  oldShotgun: Shotgun
+  newShotgun: Shotgun;
+  oldShotgun: Shotgun;
 }
 
 /**
@@ -14,6 +14,9 @@ export interface ShotgunUpgradePair {
  * `TicketRepository.findByEventIdAndUserId` in the ticket module.
  */
 export interface ShotgunRepository {
-  findUpgradePairs(newShotgunIds: number[], orderId: number): ResultAsync<ShotgunUpgradePair[], RepositoryError>
-  saveMany(shotguns: Shotgun[]): ResultAsync<void, RepositoryError>
+  findUpgradePairs(
+    newShotgunIds: number[],
+    orderId: number,
+  ): ResultAsync<ShotgunUpgradePair[], RepositoryError>;
+  saveMany(shotguns: Shotgun[]): ResultAsync<void, RepositoryError>;
 }

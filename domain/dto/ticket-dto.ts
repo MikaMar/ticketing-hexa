@@ -1,8 +1,8 @@
-import type { Ticket } from '../entities/ticket'
+import type { Ticket } from '../entities/ticket';
 
 export interface TicketDtoExtra {
-  refundedAmountInCents?: number | null
-  rebateReclaimedAmountInCents?: number | null
+  refundedAmountInCents?: number | null;
+  rebateReclaimedAmountInCents?: number | null;
 }
 
 export class TicketDto {
@@ -35,7 +35,7 @@ export class TicketDto {
       ticket.cancelledAt,
       extra?.refundedAmountInCents ?? null,
       extra?.rebateReclaimedAmountInCents ?? null,
-    )
+    );
   }
 
   toJSON() {
@@ -56,6 +56,6 @@ export class TicketDto {
             rebateReclaimedAmountInCents: this.rebateReclaimedAmountInCents,
           }
         : {}),
-    }
+    };
   }
 }

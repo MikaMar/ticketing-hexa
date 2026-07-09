@@ -1,7 +1,7 @@
-import { DomainError } from './domain-error'
+import { DomainError } from './domain-error';
 
 export class InvalidEventError extends DomainError {
   constructor(message: string) {
-    super(message)
+    super(message);
   }
 }

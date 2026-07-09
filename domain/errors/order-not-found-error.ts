@@ -1,7 +1,7 @@
-import { DomainError } from './domain-error'
+import { DomainError } from './domain-error';
 
 export class OrderNotFoundError extends DomainError {
   constructor(orderId: number) {
-    super(`Order "${orderId}" not found`)
+    super(`Order "${orderId}" not found`);
   }
 }

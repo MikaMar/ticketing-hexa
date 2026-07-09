@@ -1,7 +1,7 @@
-import { Ticket } from '../../../../domain/entities/ticket'
-import { tickets } from '../schema'
+import { Ticket } from '../../../../domain/entities/ticket';
+import { tickets } from '../schema';
 
-type TicketRow = typeof tickets.$inferSelect
+type TicketRow = typeof tickets.$inferSelect;
 
 export function toDomain(row: TicketRow): Ticket {
   return new Ticket(
@@ -15,7 +15,7 @@ export function toDomain(row: TicketRow): Ticket {
     row.rebateAmountInCents,
     row.rebateBeneficiary,
     row.cancelledAt,
-  )
+  );
 }
 
 export function toRow(ticket: Ticket) {
@@ -30,5 +30,5 @@ export function toRow(ticket: Ticket) {
     rebateAmountInCents: ticket.rebateAmountInCents,
     rebateBeneficiary: ticket.rebateBeneficiary,
     cancelledAt: ticket.cancelledAt,
-  }
+  };
 }

@@ -1,7 +1,7 @@
-import { DomainError } from './domain-error'
+import { DomainError } from './domain-error';
 
 export class InvalidEmailError extends DomainError {
   constructor(value: string) {
-    super(`Invalid email address: "${value}"`)
+    super(`Invalid email address: "${value}"`);
   }
 }

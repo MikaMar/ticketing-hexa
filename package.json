@@ -2,6 +2,9 @@
   "name": "ticketing-hexa",
   "version": "1.0.0",
   "description": "",
+  "keywords": [],
+  "license": "ISC",
+  "author": "",
   "type": "module",
   "scripts": {
     "build": "next build",
@@ -12,9 +15,6 @@
     "typecheck": "tsc --noEmit",
     "cli": "tsx adapters/primary/cli/index.ts"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "dependencies": {
     "commander": "^14.0.0",
     "drizzle-orm": "^0.45.2",
@@ -32,6 +32,8 @@
     "@types/pg": "^8.20.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
+    "oxfmt": "^0.58.0",
+    "oxlint": "^1.73.0",
     "tsx": "^4.22.4",
     "typescript": "^6.0.3",
     "vitest": "^4.1.9"

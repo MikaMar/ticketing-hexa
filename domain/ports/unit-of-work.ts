@@ -1,5 +1,5 @@
-import type { Result } from 'neverthrow'
-import type { RepositoryError } from '../errors/repository-error'
+import type { Result } from 'neverthrow';
+import type { RepositoryError } from '../errors/repository-error';
 
 /**
  * Runs `work` atomically and in isolation against `TContext` — the set of
@@ -14,7 +14,5 @@ import type { RepositoryError } from '../errors/repository-error'
  * transactions; a SQL adapter would use row locking / SERIALIZABLE).
  */
 export interface UnitOfWork<TContext> {
-  run<T, E>(
-    work: (tx: TContext) => Promise<Result<T, E>>,
-  ): Promise<Result<T, E | RepositoryError>>
+  run<T, E>(work: (tx: TContext) => Promise<Result<T, E>>): Promise<Result<T, E | RepositoryError>>;
 }

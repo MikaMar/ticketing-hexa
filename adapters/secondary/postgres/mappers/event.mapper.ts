@@ -1,8 +1,8 @@
-import { Event } from '../../../../domain/entities/event'
-import { Money } from '../../../../domain/value-objects/money'
-import { events } from '../schema'
+import { Event } from '../../../../domain/entities/event';
+import { Money } from '../../../../domain/value-objects/money';
+import { events } from '../schema';
 
-type EventRow = typeof events.$inferSelect
+type EventRow = typeof events.$inferSelect;
 
 export function toDomain(row: EventRow): Event {
   return new Event(
@@ -15,7 +15,7 @@ export function toDomain(row: EventRow): Event {
     Money.create(row.priceInCents),
     row.refundEnabled,
     row.refundPercentage,
-  )
+  );
 }
 
 export function toRow(event: Event) {
@@ -29,5 +29,5 @@ export function toRow(event: Event) {
     priceInCents: event.price.amountInCents,
     refundEnabled: event.refundEnabled,
     refundPercentage: event.refundPercentage,
-  }
+  };
 }

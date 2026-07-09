@@ -1,5 +1,5 @@
-import { Command } from 'commander'
-import type { BuyTicketUseCase } from '../../../../domain/use-cases/ticket/buy-ticket-use-case'
+import { Command } from 'commander';
+import type { BuyTicketUseCase } from '../../../../domain/use-cases/ticket/buy-ticket-use-case';
 
 export function makeBuyTicketCommand(buyTicketUseCase: BuyTicketUseCase): Command {
   return new Command('buy-ticket')
@@ -10,14 +10,14 @@ export function makeBuyTicketCommand(buyTicketUseCase: BuyTicketUseCase): Comman
       const result = await buyTicketUseCase.execute({
         userId: options.userId,
         eventId: options.eventId,
-      })
+      });
 
       if (result.isErr()) {
-        console.error(`Error: ${result.error.message}`)
-        process.exit(1)
+        console.error(`Error: ${result.error.message}`);
+        process.exit(1);
       }
 
-      console.log('Ticket purchased successfully:')
-      console.log(JSON.stringify(result.value, null, 2))
-    })
+      console.log('Ticket purchased successfully:');
+      console.log(JSON.stringify(result.value, null, 2));
+    });
 }

@@ -11,4 +11,4 @@ export const TYPES = {
   RefundIssuer: Symbol.for('RefundIssuer'),
   BuyTicketUseCase: Symbol.for('BuyTicketUseCase'),
   CancelTicketUseCase: Symbol.for('CancelTicketUseCase'),
-} as const
+} as const;
