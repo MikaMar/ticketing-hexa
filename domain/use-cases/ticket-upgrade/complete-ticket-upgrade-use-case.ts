@@ -1,4 +1,4 @@
-import { ok, err, safeTry, type Result, type ResultAsync } from 'neverthrow';
+import { ok, err, type Result } from 'neverthrow';
 import type { UnitOfWork } from '../../ports/unit-of-work';
 import type { OrderRepository } from '../../ports/repositories/order-repository';
 import type { ShotgunRepository } from '../../ports/repositories/shotgun-repository';
@@ -70,9 +70,7 @@ export class CompleteTicketUpgradeUseCase implements UseCase<
   async execute(
     command: CompleteTicketUpgradeCommand,
   ): Promise<Result<TicketUpgradeResult, CompleteTicketUpgradeError>> {
-    const result = await this.unitOfWork.run((tx) =>
-      Promise.resolve(this.completeUpgrade(tx, command)),
-    );
+    const result = await this.unitOfWork.run((tx) => this.completeUpgrade(tx, command));
 
     if (result.isOk() && result.value.completed) {
       this.logger.info('ticket_upgrade.completed', { orderId: command.orderId });
@@ -104,102 +102,137 @@ export class CompleteTicketUpgradeUseCase implements UseCase<
     return result;
   }
 
-  private completeUpgrade(
+  private async completeUpgrade(
     tx: TicketUpgradeTransactionContext,
     command: CompleteTicketUpgradeCommand,
-  ): ResultAsync<TicketUpgradeResult, CompleteTicketUpgradeError> {
-    const {
-      clock,
-      scanCodeGenerator,
-      shotgunDealPricing,
-      orderTaxContext,
-      countryVatRates,
-      invoicingPlanner,
-      logger,
-    } = this;
-
-    return safeTry<TicketUpgradeResult, CompleteTicketUpgradeError>(async function* () {
-      let payment: Payment | null = null;
-      if (command.upgradePaymentId !== null) {
-        payment = yield* tx.paymentRepository.findUpgradePayment(
-          command.orderId,
-          command.upgradePaymentId,
-        );
-        if (!payment) {
-          return err(new UpgradePaymentNotFoundError(command.upgradePaymentId));
-        }
-
-        if (!payment.isScheduled()) {
-          logger.info('ticket_upgrade.payment_not_scheduled_skipping', {
-            paymentId: payment.id,
-            status: payment.status,
-          });
-          return ok({ completed: false });
-        }
-      }
-
-      const upgradesPairs = yield* tx.shotgunRepository.findUpgradePairs(
-        command.newShotgunIds,
+  ): Promise<Result<TicketUpgradeResult, CompleteTicketUpgradeError>> {
+    let payment: Payment | null = null;
+    if (command.upgradePaymentId !== null) {
+      const paymentResult = await tx.paymentRepository.findUpgradePayment(
         command.orderId,
+        command.upgradePaymentId,
       );
-      if (upgradesPairs.length !== command.newShotgunIds.length) {
-        return err(new ShotgunUpgradePairsNotFoundError(command.orderId, command.newShotgunIds));
+      if (paymentResult.isErr()) {
+        return err(paymentResult.error);
+      }
+      payment = paymentResult.value;
+      if (!payment) {
+        return err(new UpgradePaymentNotFoundError(command.upgradePaymentId));
       }
 
-      const now = clock.now();
-
-      if (payment) {
-        payment.settle(command.paymentChargeId);
-        yield* tx.paymentRepository.save(payment);
+      if (!payment.isScheduled()) {
+        this.logger.info('ticket_upgrade.payment_not_scheduled_skipping', {
+          paymentId: payment.id,
+          status: payment.status,
+        });
+        return ok({ completed: false });
       }
+    }
 
-      for (const { newShotgun } of upgradesPairs) {
-        newShotgun.capture(scanCodeGenerator.generate(), now);
+    const upgradesPairsResult = await tx.shotgunRepository.findUpgradePairs(
+      command.newShotgunIds,
+      command.orderId,
+    );
+    if (upgradesPairsResult.isErr()) {
+      return err(upgradesPairsResult.error);
+    }
+    const upgradesPairs = upgradesPairsResult.value;
+    if (upgradesPairs.length !== command.newShotgunIds.length) {
+      return err(new ShotgunUpgradePairsNotFoundError(command.orderId, command.newShotgunIds));
+    }
+
+    const now = this.clock.now();
+
+    if (payment) {
+      payment.settle(command.paymentChargeId);
+      const savePaymentResult = await tx.paymentRepository.save(payment);
+      if (savePaymentResult.isErr()) {
+        return err(savePaymentResult.error);
       }
-      yield* tx.shotgunRepository.saveMany(upgradesPairs.map((p) => p.newShotgun));
+    }
 
-      for (const { oldShotgun } of upgradesPairs) {
-        oldShotgun.retireForUpgrade(now);
+    for (const { newShotgun } of upgradesPairs) {
+      newShotgun.capture(this.scanCodeGenerator.generate(), now);
+    }
+    const saveNewResult = await tx.shotgunRepository.saveMany(
+      upgradesPairs.map((p) => p.newShotgun),
+    );
+    if (saveNewResult.isErr()) {
+      return err(saveNewResult.error);
+    }
+
+    for (const { oldShotgun } of upgradesPairs) {
+      oldShotgun.retireForUpgrade(now);
+    }
+    const saveOldResult = await tx.shotgunRepository.saveMany(
+      upgradesPairs.map((p) => p.oldShotgun),
+    );
+    if (saveOldResult.isErr()) {
+      return err(saveOldResult.error);
+    }
+
+    const orderResult = await tx.orderRepository.findById(command.orderId);
+    if (orderResult.isErr()) {
+      return err(orderResult.error);
+    }
+    const order = orderResult.value;
+    if (!order) {
+      return err(new OrderNotFoundError(command.orderId));
+    }
+
+    order.bumpAmount(Money.create(command.paymentAmount));
+    const saveOrderResult = await tx.orderRepository.save(order);
+    if (saveOrderResult.isErr()) {
+      return err(saveOrderResult.error);
+    }
+
+    const oldShotgunIds = upgradesPairs.map((p) => p.oldShotgun.id);
+    const newShotgunIds = upgradesPairs.map((p) => p.newShotgun.id);
+
+    const oldItemsResult = await tx.invoicingItemRepository.findReversibleItemsForShotguns(
+      command.orderId,
+      oldShotgunIds,
+    );
+    if (oldItemsResult.isErr()) {
+      return err(oldItemsResult.error);
+    }
+
+    const newPricingResult = await this.shotgunDealPricing.findForShotguns(newShotgunIds);
+    if (newPricingResult.isErr()) {
+      return err(newPricingResult.error);
+    }
+
+    const taxContextResult = await this.orderTaxContext.findByOrderId(command.orderId);
+    if (taxContextResult.isErr()) {
+      return err(taxContextResult.error);
+    }
+    const taxContext = taxContextResult.value;
+    if (!taxContext) {
+      return err(new OrderNotFoundError(command.orderId));
+    }
+
+    const vatRatesResult = await this.countryVatRates.getRates(
+      taxContext.connectedAccountCountryIso2,
+    );
+    if (vatRatesResult.isErr()) {
+      return err(vatRatesResult.error);
+    }
+
+    const items = this.invoicingPlanner.plan(
+      { orderId: order.id, eventId: order.eventId, currency: order.currency },
+      oldItemsResult.value,
+      newPricingResult.value,
+      { b2bVat: vatRatesResult.value.b2bVat, b2cVat: taxContext.b2cVatRate },
+      now,
+    );
+
+    if (items.length > 0) {
+      const saveItemsResult = await tx.invoicingItemRepository.saveMany(items);
+      if (saveItemsResult.isErr()) {
+        return err(saveItemsResult.error);
       }
-      yield* tx.shotgunRepository.saveMany(upgradesPairs.map((p) => p.oldShotgun));
+    }
 
-      const order = yield* tx.orderRepository.findById(command.orderId);
-      if (!order) {
-        return err(new OrderNotFoundError(command.orderId));
-      }
-
-      order.bumpAmount(Money.create(command.paymentAmount));
-      yield* tx.orderRepository.save(order);
-
-      const oldShotgunIds = upgradesPairs.map((p) => p.oldShotgun.id);
-      const newShotgunIds = upgradesPairs.map((p) => p.newShotgun.id);
-
-      const oldItems = yield* tx.invoicingItemRepository.findReversibleItemsForShotguns(
-        command.orderId,
-        oldShotgunIds,
-      );
-      const newPricing = yield* shotgunDealPricing.findForShotguns(newShotgunIds);
-
-      const taxContext = yield* orderTaxContext.findByOrderId(command.orderId);
-      if (!taxContext) {
-        return err(new OrderNotFoundError(command.orderId));
-      }
-
-      const vatRates = yield* countryVatRates.getRates(taxContext.connectedAccountCountryIso2);
-
-      const items = invoicingPlanner.plan(
-        { orderId: order.id, eventId: order.eventId, currency: order.currency },
-        oldItems,
-        newPricing,
-        { b2bVat: vatRates.b2bVat, b2cVat: taxContext.b2cVatRate },
-        now,
-      );
-
-      if (items.length > 0) {
-        yield* tx.invoicingItemRepository.saveMany(items);
-      }
-
-      return ok({ completed: true });
-    });
+    return ok({ completed: true });
   }
 }
